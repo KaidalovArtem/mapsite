@@ -544,7 +544,14 @@ function initMeasureControl() {
 			color: THEME.colors.rulerLine, // Solid line color
 			weight: 2,                  // Solid line weight
 			pane: 'drawPane'
-        }
+        },
+		// Круглые метки точек линейки тоже кладём в drawPane (выше KML-панелей):
+		// иначе они рисуются на стандартной overlay-pane (z 400) и прячутся
+		// под полигонами городов, а не видны при измерении.
+		startCircle:    { color: '#000', weight: 1, fillColor: '#0f0', fillOpacity: 1, radius: 3, pane: 'drawPane' },
+		intermedCircle: { color: '#000', weight: 1, fillColor: '#ff0', fillOpacity: 1, radius: 3, pane: 'drawPane' },
+		currentCircle:  { color: '#000', weight: 1, fillColor: '#f0f', fillOpacity: 1, radius: 6, pane: 'drawPane' },
+		endCircle:      { color: '#000', weight: 1, fillColor: '#f00', fillOpacity: 1, radius: 3, pane: 'drawPane' }
     };
 
     if (!window.measureControl) {
@@ -672,11 +679,15 @@ const nonInteractivePane = map.createPane('nonInteractive');
 nonInteractivePane.style.zIndex = 400; // ниже интерактивной
 
 // Панели KML-векторов (детерминированный порядок, не зависит от момента добавления):
-// Control-зоны < линейка (drawPane) < постоянные полигоны < линии < точки (pointsPane, 500)
+// Control-зоны (405) < постоянные полигоны (410) < линии (420) < точки линейки (drawPane, 425) < точки (pointsPane, 500)
+// drawPane лежит ВЫШЕ KML-слоёв, чтобы точки линейки (PolylineMeasure) были видны
+// поверх полигонов городов. Сама линия линейки остаётся на стандартной overlay-pane:
+// плагин из CDN не применяет option `pane` к линиям, поэтому под полупрозрачной
+// заливкой полигонов она видна приглушённо (точки и подписи — поверх).
 const vectorControlPane = map.createPane('vectorControl');
 vectorControlPane.style.zIndex = 405;
 const drawPane = map.createPane('drawPane');
-drawPane.style.zIndex = 407;
+drawPane.style.zIndex = 425;
 const vectorPolyPane = map.createPane('vectorPoly');
 vectorPolyPane.style.zIndex = 410;
 const vectorLinesPane = map.createPane('vectorLines');

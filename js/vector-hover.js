@@ -153,13 +153,27 @@
         if (hovered) clearHover(e);
     }
 
+    // Защита от реентерабельности.
+    // map._fireDOMEvent(de, type, [layer]) перезапускает map.fire(type), а карта
+    // сама слушает эти события (этот же onClick + линейка PolylineMeasure).
+    // Без флага клик по векторному слою уходил в бесконечную рекурсию
+    // (onClick -> _fireDOMEvent -> map.fire -> onClick -> ...): стек переполнялся
+    // и клик «съедался» — линейка не получала click, а карта подтормаживала.
+    var isFiring = false;
+
     function onClick(e) {
+        if (isFiring) return; // повторный вход из map._fireDOMEvent — пропускаем
         var de = domEvent(e);
         if (overOwnInteractive(de)) return;
         var point = map.mouseEventToLayerPoint(de);
         var layer = topmostAt(point);
         if (layer) {
-            map._fireDOMEvent(de, de.type, [layer]);
+            isFiring = true;
+            try {
+                map._fireDOMEvent(de, de.type, [layer]);
+            } finally {
+                isFiring = false;
+            }
         }
     }
 
