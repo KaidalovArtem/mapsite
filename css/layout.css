@@ -708,6 +708,18 @@ body {
     font-weight: 700;
 }
 
+/* «Итого» у Полтавы — та же тёмная плашка, но без привязки к полигону. */
+.leaflet-tooltip.region-label-total {
+    border: 2px solid rgba(224, 27, 11, 0.75);
+    max-width: 260px;
+}
+
+.region-total-text {
+    display: block;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
 .direction-hint,
 .region-hint {
     background: rgba(255, 255, 255, 0.95);

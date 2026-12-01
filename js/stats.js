@@ -24,12 +24,25 @@
     var MONTHS_FULL = MONTHS.ru.full;
     var numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
     var shareFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    var charts = { main: null, total: null, direction: null, groups: null, region: null };
-    var state = { data: null, range: 'all', directions: null, regions: null, detail: false, granularity: 'month' };
+    var rateFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+    var charts = { main: null, total: null, direction: null, groups: null, region: null, pace: null, yearPace: null };
+    var state = {
+        data: null,
+        range: 'all',
+        directions: null,
+        regions: null,
+        detail: false,
+        granularity: 'month',
+        paceGranularity: 'month',
+        paceDetail: false,
+        yearPaceGranularity: 'month'
+    };
     var GROUP_FALLBACK = 'Без группы';
     var GROUP_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#6c757d'];
     var DIRECTION_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#0f8b8d',
         '#d1495b', '#3d5a80', '#8a5a44', '#5c8001', '#9c6644', '#6c757d', '#bc6c25'];
+    var YEAR_COLORS = { '2023': '#8a5a44', '2024': '#5c8001', '2025': '#2f63b8' };
+    var YEAR_FALLBACK_COLORS = ['#7a4fb3', '#0f8b8d', '#d1495b', '#3d5a80', '#9c6644'];
     // Порядок и подписи строк таблицы направлений. Id, которых нет в KML,
     // остаются в таблице с прочерками — геометрию для них ещё нужно нарезать.
     var DIRECTION_ROWS = [
@@ -88,6 +101,7 @@
         MONTHS_FULL = MONTHS[lang].full;
         numberFormat = new Intl.NumberFormat(isEn() ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 });
         shareFormat = new Intl.NumberFormat(isEn() ? 'en-US' : 'ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        rateFormat = new Intl.NumberFormat(isEn() ? 'en-US' : 'ru-RU', { maximumFractionDigits: 2 });
     }
 
     function directionDisplayName(direction) {
@@ -199,6 +213,21 @@
         if (number > 0) return '+' + numberFormat.format(number);
         if (number < 0) return '−' + numberFormat.format(Math.abs(number));
         return numberFormat.format(0);
+    }
+
+    // Темп показываем с двумя знаками: 0,11 и 17,7 значат разное.
+    function formatRate(value) {
+        var number = Number(value);
+        if (!Number.isFinite(number)) return '—';
+        return rateFormat.format(number);
+    }
+
+    function signedRate(value) {
+        var number = Number(value);
+        if (!Number.isFinite(number)) return '—';
+        if (number > 0) return '+' + rateFormat.format(number);
+        if (number < 0) return '−' + rateFormat.format(Math.abs(number));
+        return rateFormat.format(0);
     }
 
     // Значения таблицы областей — всегда два знака после запятой.
@@ -921,6 +950,52 @@
         }
     };
 
+    // Подписи значений над/под столбиками. У бара нет point.y, как у линии,
+    // поэтому позиция считается по шкале, а не по элементу.
+    var barValuesPlugin = {
+        id: 'barValues',
+        afterDatasetsDraw: function (chart) {
+            var opts = chart.options.plugins.barValues;
+            if (!opts || !opts.enabled) return;
+            var area = chart.chartArea;
+            if (!area) return;
+            var indexes = opts.datasets === 'all'
+                ? chart.data.datasets.map(function (_, index) { return index; })
+                : (opts.datasets || [0]);
+            var compact = area.width < 520;
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.font = (compact ? '8px' : '9px') + ' Roboto, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.fillStyle = 'rgba(31, 35, 40, 0.82)';
+            indexes.forEach(function (index) {
+                var dataset = chart.data.datasets[index];
+                var meta = chart.getDatasetMeta(index);
+                if (!dataset || !meta || !meta.data) return;
+                for (var i = 0; i < meta.data.length; i++) {
+                    var element = meta.data[i];
+                    var raw = dataset.data[i];
+                    if (raw == null || raw === '') continue;
+                    var value = Number(raw);
+                    if (!element || element.skip || !isFinite(value)) continue;
+                    if (opts.minWidth && element.width < opts.minWidth) continue;
+                    var y = chart.scales.y.getPixelForValue(value);
+                    if (!isFinite(y)) continue;
+                    var labelY = value >= 0 ? y - 6 : y + 12;
+                    if (labelY < area.top + 8) labelY = y + 14;
+                    if (labelY > area.bottom - 8) labelY = y - 8;
+                    var text = formatRate(value);
+                    ctx.strokeText(text, element.x, labelY);
+                    ctx.fillText(text, element.x, labelY);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
     var totalLabelsPlugin = {
         id: 'totalLabels',
         afterDatasetsDraw: function (chart) {
@@ -1150,8 +1225,9 @@
                             return gradient;
                         },
                         borderWidth: 2.5,
-                        pointRadius: 2,
-                        pointHoverRadius: 4,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointStyle: 'rectRot',
                         pointBorderWidth: 0,
                         pointBackgroundColor: function (context) {
                             return context.parsed.y >= 0 ? MAIN_GAIN : MAIN_LOSS;
@@ -1227,6 +1303,309 @@
                         title: {
                             display: true,
                             text: unitKm2(),
+                            color: '#6c757d',
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderPaceChart(data, periods) {
+        var canvas = document.getElementById('pace-chart');
+        if (!canvas) return;
+        var wrap = canvas.closest('.stats-chart-wrap');
+        var fallback = document.getElementById('stats-pace-fallback');
+        var note = document.getElementById('stats-pace-level-note');
+        var section = document.getElementById('pace');
+        if (typeof Chart === 'undefined') {
+            if (section) section.classList.remove('hidden');
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        if (!periods.length) {
+            if (section) section.classList.add('hidden');
+            if (fallback) fallback.textContent = tr('За выбранный период данных нет.', 'No data for the selected period.');
+            chartUnavailable(wrap, fallback);
+            if (note) note.textContent = '';
+            return;
+        }
+        chartAvailable(wrap, fallback);
+        if (section) section.classList.remove('hidden');
+
+        var yearly = state.paceGranularity === 'year';
+        var chartPeriods = yearly ? aggregateYears(periods) : periods;
+        if (!chartPeriods.length) {
+            if (fallback) fallback.textContent = tr('За выбранный период данных нет.', 'No data for the selected period.');
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        var rates = chartPeriods.map(function (period) { return Number(period.rate) || 0; });
+        var averages = window.StatsSeries && window.StatsSeries.averageRateSeries
+            ? window.StatsSeries.averageRateSeries(data.periods || [], periods, yearly)
+            : [];
+        var labels = chartPeriods.map(function (period) {
+            return (yearly ? period.month : shortMonth(period.month)) + (period.partial ? '*' : '');
+        });
+        var colors = chartPeriods.map(function (period, index) {
+            var positive = rates[index] >= 0;
+            var alpha = positive
+                ? (period.partial ? 0.24 : 0.45)
+                : (period.partial ? 0.20 : 0.35);
+            return positive ? 'rgba(224, 27, 11, ' + alpha + ')' : 'rgba(47, 99, 184, ' + alpha + ')';
+        });
+        var lastRate = rates[rates.length - 1];
+        var sub = document.getElementById('stats-pace-sub');
+        if (sub) {
+            sub.textContent = yearly
+                ? tr('Столбики — темп за год, линия — средний темп за всё время. Показано '
+                    + chartPeriods.length + (chartPeriods.length === 1 ? ' год.' : ' лет.')
+                    + ' * — неполный год.',
+                    'Bars — yearly rate, line — all-time average. Showing '
+                    + chartPeriods.length + (chartPeriods.length === 1 ? ' year.' : ' years.')
+                    + ' * — incomplete year.')
+                : tr('Столбики — темп за месяц, линия — средний темп за всё время. Показано '
+                    + chartPeriods.length + (chartPeriods.length === 1 ? ' период.' : ' периодов.')
+                    + ' * — неполный месяц.',
+                    'Bars — monthly rate, line — all-time average. Showing '
+                    + chartPeriods.length + (chartPeriods.length === 1 ? ' period.' : ' periods.')
+                    + ' * — incomplete month.');
+        }
+        if (note) {
+            note.textContent = tr(
+                'Пунктир — темп ' + (yearly ? 'последнего года' : 'последнего периода') + ': '
+                    + signedRate(lastRate) + ' ' + unitRate() + '.',
+                'Dashed line — ' + (yearly ? 'last year' : 'last period') + ' rate: '
+                    + signedRate(lastRate) + ' ' + unitRate() + '.'
+            );
+        }
+
+        var existingTooltip = ensureChartTooltip(canvas);
+        if (existingTooltip) existingTooltip.classList.add('hidden');
+        destroyChart('pace');
+        charts.pace = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            plugins: [currentLevelPlugin, yearSeparatorsPlugin, barValuesPlugin],
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: tr('Темп', 'Rate'),
+                        data: rates,
+                        backgroundColor: colors,
+                        borderRadius: 2,
+                        maxBarThickness: yearly ? 56 : 24,
+                        order: 1
+                    },
+                    {
+                        type: 'line',
+                        label: tr('Средний темп', 'Average rate'),
+                        data: averages,
+                        borderColor: MAIN_GAIN,
+                        backgroundColor: 'transparent',
+                        borderWidth: 2.5,
+                        pointRadius: chartPeriods.length === 1 ? 3 : 0,
+                        pointHoverRadius: 4,
+                        tension: 0.25,
+                        order: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                animation: false,
+                plugins: {
+                    legend: { display: false },
+                    currentLevel: { value: lastRate },
+                    yearSeparators: { periods: yearly ? [] : chartPeriods },
+                    barValues: { enabled: state.paceDetail, datasets: [0], minWidth: 9 },
+                    tooltip: {
+                        enabled: false,
+                        external: function (context) {
+                            renderMainTooltip(context, chartPeriods, yearly);
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: '#6c757d',
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 14,
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0, 0, 0, 0.07)' },
+                        ticks: {
+                            color: '#6c757d',
+                            callback: function (value) { return formatRate(value); },
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        },
+                        title: {
+                            display: true,
+                            text: unitRate(),
+                            color: '#6c757d',
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function yearBaseColor(year, index) {
+        if (YEAR_COLORS[year]) return YEAR_COLORS[year];
+        return YEAR_FALLBACK_COLORS[index % YEAR_FALLBACK_COLORS.length];
+    }
+
+    function renderYearPaceChart(periods) {
+        var canvas = document.getElementById('year-pace-chart');
+        if (!canvas) return;
+        var wrap = canvas.closest('.stats-chart-wrap');
+        var fallback = document.getElementById('stats-year-pace-fallback');
+        var sub = document.getElementById('stats-year-pace-sub');
+        if (typeof Chart === 'undefined') {
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        if (!periods.length) {
+            if (fallback) fallback.textContent = tr('За выбранный период данных нет.', 'No data for the selected period.');
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        chartAvailable(wrap, fallback);
+
+        var yearly = state.yearPaceGranularity === 'year';
+        var labels;
+        var datasets;
+        var legend = true;
+        var subText;
+
+        if (yearly) {
+            var chartPeriods = aggregateYears(periods);
+            var lastIndex = chartPeriods.length - 1;
+            var rates = chartPeriods.map(function (period) { return Number(period.rate) || 0; });
+            labels = chartPeriods.map(function (period) {
+                return period.month + (period.partial ? '*' : '');
+            });
+            datasets = [{
+                label: tr('Темп', 'Rate'),
+                data: rates,
+                backgroundColor: chartPeriods.map(function (period, index) {
+                    return index === lastIndex ? MAIN_GAIN : yearBaseColor(period.month, index);
+                }),
+                borderRadius: 2,
+                maxBarThickness: 56
+            }];
+            legend = false;
+            subText = tr('Среднесуточный темп по годам. * — неполный год.',
+                'Average daily rate by year. * — incomplete year.');
+        } else {
+            var years = [];
+            var byYear = {};
+            periods.forEach(function (period) {
+                var month = String(period.month || '');
+                if (month.length < 7) return;
+                var year = month.slice(0, 4);
+                var index = Number(month.slice(5, 7)) - 1;
+                if (index < 0 || index > 11) return;
+                if (!byYear[year]) {
+                    byYear[year] = {
+                        data: [null, null, null, null, null, null, null, null, null, null, null, null],
+                        partial: []
+                    };
+                    years.push(year);
+                }
+                byYear[year].data[index] = Number(period.rate) || 0;
+                byYear[year].partial[index] = !!period.partial;
+            });
+            years.sort();
+            var lastYear = years[years.length - 1];
+            labels = MONTHS_FULL.slice();
+            datasets = years.map(function (year, index) {
+                var base = year === lastYear ? MAIN_GAIN : yearBaseColor(year, index);
+                return {
+                    label: year,
+                    data: byYear[year].data,
+                    backgroundColor: byYear[year].data.map(function (_, monthIndex) {
+                        return byYear[year].partial[monthIndex] ? hexToRgba(base, 0.45) : base;
+                    }),
+                    borderRadius: 2,
+                    maxBarThickness: 24
+                };
+            });
+            subText = tr('Среднесуточный темп по месяцам, сравнение по годам. Бледные столбики — неполный месяц. Цифры — у последнего года.',
+                'Average daily rate by month, comparison by year. Faded bars — incomplete month. Values — latest year.');
+        }
+        if (sub) sub.textContent = subText;
+
+        var labelDatasets = yearly ? 'all' : [datasets.length - 1];
+        destroyChart('yearPace');
+        charts.yearPace = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            plugins: [barValuesPlugin],
+            data: { labels: labels, datasets: datasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                animation: false,
+                plugins: {
+                    legend: {
+                        display: legend,
+                        position: 'top',
+                        labels: {
+                            color: '#1f2328',
+                            boxWidth: 10,
+                            boxHeight: 10,
+                            usePointStyle: true,
+                            padding: 10,
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        }
+                    },
+                    barValues: { enabled: true, datasets: labelDatasets, minWidth: 10 },
+                    tooltip: {
+                        backgroundColor: 'rgba(31, 35, 40, 0.94)',
+                        titleFont: { family: 'Roboto, Arial, sans-serif', size: 13 },
+                        bodyFont: { family: 'Roboto, Arial, sans-serif', size: 12 },
+                        padding: 10,
+                        callbacks: {
+                            label: function (context) {
+                                return context.dataset.label + ': ' + formatRate(context.parsed.y) + ' ' + unitRate();
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: '#6c757d',
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 12,
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0, 0, 0, 0.07)' },
+                        ticks: {
+                            color: '#6c757d',
+                            callback: function (value) { return formatRate(value); },
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 }
+                        },
+                        title: {
+                            display: true,
+                            text: unitRate(),
                             color: '#6c757d',
                             font: { family: 'Roboto, Arial, sans-serif', size: 11 }
                         }
@@ -2545,7 +2924,7 @@
         if (select && select.value !== state.range) select.value = state.range;
         var reset = document.getElementById('stats-month-reset');
         if (reset) reset.classList.toggle('hidden', !isMonthRange(state.range));
-        updateGranularityControls();
+        updateAllGranularityControls();
     }
 
     function renderAll() {
@@ -2560,6 +2939,8 @@
         renderTotalChart(data, periods);
         renderDirections(data, periods);
         renderRegions(data, periods);
+        renderPaceChart(data, periods);
+        renderYearPaceChart(periods);
         renderGroups(data, periods);
         updateRangeLabel(data, periods);
         updateRangeControls();
@@ -2634,15 +3015,32 @@
         document.body.removeChild(link);
     }
 
-    function savePngCanvas(source, name) {
+    function savePngCanvas(source, name, padding) {
+        padding = padding || 0;
         var out = document.createElement('canvas');
-        out.width = source.width;
-        out.height = source.height;
+        out.width = source.width + padding * 2;
+        out.height = source.height + padding * 2;
         var ctx = out.getContext('2d');
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, out.width, out.height);
-        ctx.drawImage(source, 0, 0);
+        ctx.drawImage(source, padding, padding);
         savePngDataUrl(out.toDataURL('image/png'), name);
+    }
+
+    function savePngDataUrlPadded(dataUrl, name, padding) {
+        var image = new Image();
+        image.onload = function () {
+            var out = document.createElement('canvas');
+            out.width = image.width + padding * 2;
+            out.height = image.height + padding * 2;
+            var ctx = out.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, out.width, out.height);
+            ctx.drawImage(image, padding, padding);
+            savePngDataUrl(out.toDataURL('image/png'), name);
+        };
+        image.onerror = function () { savePngDataUrl(dataUrl, name); };
+        image.src = dataUrl;
     }
 
     function pngFilter(node) {
@@ -2660,14 +3058,17 @@
         var frame = selector ? document.querySelector(selector) : null;
         if (!frame) return;
         var name = button.getAttribute('data-file') || 'territory';
+        var pngPadding = frame.id === 'pace-chart-block' || frame.id === 'year-pace-block' ? 32 : 0;
         var wide = !!frame.querySelector('.stats-matrix-wrap');
         if (wide) frame.classList.add('stats-png-wide');
+        frame.classList.add('stats-png-export');
         function cleanup() {
             if (wide) frame.classList.remove('stats-png-wide');
+            frame.classList.remove('stats-png-export');
         }
         function fallback() {
             var canvas = frame.querySelector('canvas');
-            if (canvas) savePngCanvas(canvas, name);
+            if (canvas) savePngCanvas(canvas, name, pngPadding);
         }
         var lib = window.modernScreenshot;
         if (lib && typeof lib.domToPng === 'function') {
@@ -2680,7 +3081,8 @@
                     if (node.tagName === 'H2') node.style.whiteSpace = 'nowrap';
                 }
             }).then(function (dataUrl) {
-                savePngDataUrl(dataUrl, name);
+                if (pngPadding) savePngDataUrlPadded(dataUrl, name, pngPadding);
+                else savePngDataUrl(dataUrl, name);
             }).catch(function (error) {
                 console.error('Не удалось сохранить PNG:', error);
                 fallback();
@@ -2691,12 +3093,18 @@
         cleanup();
     }
 
-    function updateGranularityControls() {
-        document.querySelectorAll('[data-granularity]').forEach(function (button) {
-            var active = button.getAttribute('data-granularity') === state.granularity;
+    function updateGranularityControls(selector, attribute, value) {
+        document.querySelectorAll(selector).forEach(function (button) {
+            var active = button.getAttribute(attribute) === value;
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
+    }
+
+    function updateAllGranularityControls() {
+        updateGranularityControls('#months [data-granularity]', 'data-granularity', state.granularity);
+        updateGranularityControls('#pace [data-pace-granularity]', 'data-pace-granularity', state.paceGranularity);
+        updateGranularityControls('#year-pace-block [data-year-pace-granularity]', 'data-year-pace-granularity', state.yearPaceGranularity);
     }
 
     function foldBody(details) {
@@ -2768,15 +3176,33 @@
     }
 
     function bindEvents() {
-        var granularityButtons = document.querySelectorAll('[data-granularity]');
-        granularityButtons.forEach(function (button) {
+        document.querySelectorAll('#months [data-granularity]').forEach(function (button) {
             button.addEventListener('click', function () {
-                var value = button.getAttribute('data-granularity');
-                if (value !== 'year') value = 'month';
+                var value = button.getAttribute('data-granularity') === 'year' ? 'year' : 'month';
                 if (state.granularity === value) return;
                 state.granularity = value;
-                updateGranularityControls();
+                updateGranularityControls('#months [data-granularity]', 'data-granularity', value);
                 if (state.data) renderMainChart(filterPeriods(state.data.periods, state.range));
+            });
+        });
+
+        document.querySelectorAll('#pace [data-pace-granularity]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var value = button.getAttribute('data-pace-granularity') === 'year' ? 'year' : 'month';
+                if (state.paceGranularity === value) return;
+                state.paceGranularity = value;
+                updateGranularityControls('#pace [data-pace-granularity]', 'data-pace-granularity', value);
+                if (state.data) renderPaceChart(state.data, filterPeriods(state.data.periods, state.range));
+            });
+        });
+
+        document.querySelectorAll('#year-pace-block [data-year-pace-granularity]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var value = button.getAttribute('data-year-pace-granularity') === 'year' ? 'year' : 'month';
+                if (state.yearPaceGranularity === value) return;
+                state.yearPaceGranularity = value;
+                updateGranularityControls('#year-pace-block [data-year-pace-granularity]', 'data-year-pace-granularity', value);
+                if (state.data) renderYearPaceChart(filterPeriods(state.data.periods, state.range));
             });
         });
 
@@ -2797,6 +3223,14 @@
                     setFoldOpen(fold, !fold.open);
                 });
             }
+            // Свёрнутый кат открываем кликом по всей карточке, а не только по summary.
+            fold.addEventListener('click', function (event) {
+                if (fold.open) return;
+                var target = event.target;
+                if (target && target.closest && (target.closest('summary')
+                    || target.closest('a, button, select, input, textarea, label'))) return;
+                setFoldOpen(fold, true);
+            });
             fold.addEventListener('toggle', function () {
                 if (fold.open) window.requestAnimationFrame(resizeCharts);
             });
@@ -2836,6 +3270,16 @@
                 detailButton.classList.toggle('is-active', state.detail);
                 detailButton.setAttribute('aria-pressed', state.detail ? 'true' : 'false');
                 if (state.data) renderMainChart(filterPeriods(state.data.periods, state.range));
+            });
+        }
+
+        var paceDetailButton = document.getElementById('stats-pace-detail');
+        if (paceDetailButton) {
+            paceDetailButton.addEventListener('click', function () {
+                state.paceDetail = !state.paceDetail;
+                paceDetailButton.classList.toggle('is-active', state.paceDetail);
+                paceDetailButton.setAttribute('aria-pressed', state.paceDetail ? 'true' : 'false');
+                if (state.data) renderPaceChart(state.data, filterPeriods(state.data.periods, state.range));
             });
         }
 

@@ -14,6 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const StatsEngine = require(path.join(ROOT, 'stats/stats-engine.js'));
 const ChartAxis = require(path.join(ROOT, 'js/chart-axis.js'));
+const StatsSeries = require(path.join(ROOT, 'js/stats-series.js'));
 const clip = require(path.join(ROOT, 'js/vendor/polygon-clipping.umd.min.js'));
 
 function test(name, fn) {
@@ -378,6 +379,24 @@ test('stats.json начинается с октября 2023', () => {
     assert.equal(data.source.minDate, '2023-10-01');
     assert.equal(data.periods[0].month, '2023-10');
     assert.ok(data.periods.every(period => period.month >= '2023-10'));
+});
+
+test('averageRateSeries: фильтр не обрезает историю', () => {
+    const all = [
+        { month: '2023-10', net: 10, days: 10 },
+        { month: '2023-11', net: 20, days: 10 },
+        { month: '2023-12', net: 30, days: 10 }
+    ];
+    assert.deepEqual(StatsSeries.averageRateSeries(all, all.slice(1), false), [1.5, 2]);
+});
+
+test('averageRateSeries: годовой режим — последний видимый месяц года', () => {
+    const all = [
+        { month: '2023-12', net: 30, days: 10 },
+        { month: '2024-01', net: 40, days: 10 },
+        { month: '2024-02', net: 50, days: 10 }
+    ];
+    assert.deepEqual(StatsSeries.averageRateSeries(all, all, true), [3, 4]);
 });
 
 console.log('\nВсе проверки пройдены.');
