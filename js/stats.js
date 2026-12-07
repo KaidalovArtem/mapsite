@@ -1016,6 +1016,59 @@
         }
     };
 
+    // Столбики за границей шкалы: белая насечка на краю и фактическое значение.
+    var clippedBarsPlugin = {
+        id: 'clippedBars',
+        afterDatasetsDraw: function (chart) {
+            var opts = chart.options.plugins.clippedBars;
+            if (!opts || !opts.enabled) return;
+            var area = chart.chartArea;
+            var scale = chart.scales.y;
+            if (!area || !scale || !isFinite(scale.min) || !isFinite(scale.max)) return;
+            var min = scale.min;
+            var max = scale.max;
+            var ctx = chart.ctx;
+            var labels = [];
+            ctx.save();
+            ctx.font = 'bold 9px Roboto, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            chart.data.datasets.forEach(function (dataset, datasetIndex) {
+                var meta = chart.getDatasetMeta(datasetIndex);
+                if (!meta || meta.hidden || !meta.data) return;
+                for (var i = 0; i < meta.data.length; i++) {
+                    var value = Number(dataset.data[i]);
+                    if (!isFinite(value) || (value <= max && value >= min)) continue;
+                    var element = meta.data[i];
+                    if (!element || element.skip) continue;
+                    var positive = value > max;
+                    var edge = positive ? area.top : area.bottom;
+                    var width = Math.max(2, element.width || 8);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(element.x - width / 2, positive ? edge : edge - 2, width, 2);
+                    var text = signed(value);
+                    var boxWidth = ctx.measureText(text).width;
+                    var labelY = positive ? edge + 3 : edge - 3;
+                    labels.forEach(function (other) {
+                        if (other.positive !== positive) return;
+                        if (Math.abs(other.x - element.x) <= (other.width + boxWidth) / 2 + 2) {
+                            labelY += positive ? 11 : -11;
+                        }
+                    });
+                    labels.push({ x: element.x, positive: positive, width: boxWidth });
+                    ctx.textBaseline = positive ? 'top' : 'bottom';
+                    var fill = dataset.backgroundColor;
+                    if (Array.isArray(fill)) fill = fill[0];
+                    ctx.fillStyle = fill || '#495057';
+                    ctx.strokeText(text, element.x, labelY);
+                    ctx.fillText(text, element.x, labelY);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
     var totalLabelsPlugin = {
         id: 'totalLabels',
         afterDatasetsDraw: function (chart) {
@@ -2030,6 +2083,14 @@
                 order: 1
             };
         });
+        var netValues = [];
+        datasets.forEach(function (dataset) {
+            dataset.data.forEach(function (value) { netValues.push(Number(value)); });
+        });
+        var bound = yearly ? null : StatsSeries.clipBound(netValues, 300);
+        var clipped = !yearly && netValues.some(function (value) {
+            return isFinite(value) && Math.abs(value) > bound;
+        });
 
         destroyChart('groups');
         charts.groups = new Chart(canvas.getContext('2d'), {
@@ -2081,6 +2142,7 @@
                         minWidth: 16,
                         format: 'signed'
                     },
+                    clippedBars: { enabled: !yearly },
                     yearSeparators: { periods: yearly ? [] : periods }
                 },
                 scales: {
@@ -2098,6 +2160,8 @@
                         stacked: false,
                         beginAtZero: true,
                         position: 'right',
+                        min: yearly ? undefined : -bound,
+                        max: yearly ? undefined : bound,
                         grid: { color: 'rgba(0, 0, 0, 0.07)' },
                         ticks: {
                             color: '#6c757d',
@@ -2113,8 +2177,15 @@
                     }
                 }
             },
-            plugins: [yearSeparatorsPlugin, barValuesPlugin]
+            plugins: [yearSeparatorsPlugin, barValuesPlugin, clippedBarsPlugin]
         });
+        var note = document.getElementById('stats-groups-chart-note');
+        if (note) {
+            note.textContent = clipped
+                ? tr('Шкала ограничена ±' + bound + ' км²; обрезанные столбики подписаны фактическим значением.',
+                    'Scale capped at ±' + bound + ' km²; clipped bars show their actual value.')
+                : '';
+        }
         applyGroupsWidth(model);
         scrollGroupsToEnd();
     }
