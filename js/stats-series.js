@@ -1,5 +1,5 @@
 /*
- * Средний темп продвижения за всё время.
+ * Чистые серии страницы статистики: средний темп и агрегация по группировкам.
  *
  * Темп периода — net / days (км² в сутки). Средний темп — накопленный net,
  * делённый на накопленные дни с первого среза; поэтому фильтр «последние
@@ -58,5 +58,90 @@
         });
     }
 
-    return { averageRateSeries: averageRateSeries };
+    /**
+     * Помесячные суммы и итоги по группировкам (directions[].group).
+     * order — желаемый порядок групп; незнакомые группы добавляются в конец.
+     * yearly: true — метки по годам, значения просуммированы по месяцам года.
+     * totals считается за все переданные periods независимо от yearly.
+     */
+    function groupSeries(directions, periods, order, yearly) {
+        var list = Array.isArray(directions) ? directions : [];
+        var visible = Array.isArray(periods) ? periods : [];
+        var groupOrder = Array.isArray(order) ? order.slice() : [];
+        var byId = {};
+        var known = {};
+        var i;
+        var j;
+
+        for (i = 0; i < list.length; i++) {
+            var group = list[i].group || 'Без группы';
+            byId[list[i].id] = group;
+            known[group] = true;
+        }
+        for (i = 0; i < groupOrder.length; i++) delete known[groupOrder[i]];
+        Object.keys(known).forEach(function (name) { groupOrder.push(name); });
+
+        var labels = [];
+        var partial = [];
+        var bucketOf = {};
+        for (i = 0; i < visible.length; i++) {
+            var month = String((visible[i] && visible[i].month) || '');
+            if (!month) continue;
+            var key = yearly ? month.slice(0, 4) : month;
+            if (key === '') continue;
+            if (!(key in bucketOf)) {
+                bucketOf[key] = labels.length;
+                labels.push(key);
+                partial.push(false);
+            }
+            if (visible[i].partial) partial[bucketOf[key]] = true;
+        }
+
+        var net = {};
+        var gain = {};
+        var totals = {};
+        for (i = 0; i < groupOrder.length; i++) {
+            net[groupOrder[i]] = labels.map(function () { return 0; });
+            gain[groupOrder[i]] = labels.map(function () { return 0; });
+            totals[groupOrder[i]] = { gain: 0, loss: 0, net: 0 };
+        }
+
+        for (i = 0; i < list.length; i++) {
+            var direction = list[i];
+            var groupName = byId[direction.id] || direction.group || 'Без группы';
+            var entries = {};
+            var directionPeriods = Array.isArray(direction.periods) ? direction.periods : [];
+            for (j = 0; j < directionPeriods.length; j++) {
+                entries[String(directionPeriods[j].month || '')] = directionPeriods[j];
+            }
+            for (j = 0; j < visible.length; j++) {
+                var visibleMonth = String((visible[j] && visible[j].month) || '');
+                if (!visibleMonth) continue;
+                var item = entries[visibleMonth];
+                if (!item) continue;
+                var bucket = yearly ? visibleMonth.slice(0, 4) : visibleMonth;
+                var index = bucketOf[bucket];
+                if (index == null) continue;
+                var addGain = Number(item.gain) || 0;
+                var addLoss = Number(item.loss) || 0;
+                var addNet = Number(item.net) || 0;
+                net[groupName][index] += addNet;
+                gain[groupName][index] += addGain;
+                totals[groupName].gain += addGain;
+                totals[groupName].loss += addLoss;
+                totals[groupName].net += addNet;
+            }
+        }
+
+        return {
+            order: groupOrder,
+            labels: labels,
+            partial: partial,
+            net: net,
+            gain: gain,
+            totals: totals
+        };
+    }
+
+    return { averageRateSeries: averageRateSeries, groupSeries: groupSeries };
 });

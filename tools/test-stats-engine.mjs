@@ -399,4 +399,51 @@ test('averageRateSeries: годовой режим — последний вид
     assert.deepEqual(StatsSeries.averageRateSeries(all, all, true), [3, 4]);
 });
 
+test('groupSeries: месячные суммы по группам', () => {
+    const directions = [
+        { id: 'a', group: 'Север', periods: [
+            { month: '2025-01', gain: 10, loss: 5, net: 5 },
+            { month: '2025-02', gain: 1, loss: 2, net: -1 }
+        ] },
+        { id: 'b', group: 'Запад', periods: [
+            { month: '2025-01', gain: 2, loss: 0, net: 2 },
+            { month: '2025-02', gain: 0, loss: 3, net: -3 }
+        ] }
+    ];
+    const periods = [{ month: '2025-01' }, { month: '2025-02' }];
+    const model = StatsSeries.groupSeries(directions, periods, ['Север', 'Запад'], false);
+    assert.deepEqual(model.labels, ['2025-01', '2025-02']);
+    assert.deepEqual(model.net['Север'], [5, -1]);
+    assert.deepEqual(model.net['Запад'], [2, -3]);
+    assert.deepEqual(model.gain['Север'], [10, 1]);
+    assert.deepEqual(model.totals['Запад'], { gain: 2, loss: 3, net: -1 });
+});
+
+test('groupSeries: годовой режим суммирует месяцы года', () => {
+    const directions = [
+        { id: 'a', group: 'Север', periods: [
+            { month: '2025-01', gain: 10, loss: 5, net: 5 },
+            { month: '2025-02', gain: 1, loss: 2, net: -1 }
+        ] }
+    ];
+    const periods = [{ month: '2025-01' }, { month: '2025-02' }];
+    const model = StatsSeries.groupSeries(directions, periods, ['Север'], true);
+    assert.deepEqual(model.labels, ['2025']);
+    assert.deepEqual(model.partial, [false]);
+    assert.deepEqual(model.net['Север'], [4]);
+    assert.deepEqual(model.totals['Север'], { gain: 11, loss: 7, net: 4 });
+});
+
+test('groupSeries: суммы stats.json сходятся с помесячными направлениями', () => {
+    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'stats/stats.json'), 'utf8'));
+    const order = ['Север', 'Запад', 'Юг', 'Центр', 'Восток', 'Днепр'];
+    const model = StatsSeries.groupSeries(data.directions, data.periods, order, false);
+    const expected = data.periods.reduce((sum, period) => {
+        return sum + (period.directions || []).reduce((inner, item) => inner + item.net, 0);
+    }, 0);
+    const actual = order.reduce((sum, name) => sum + (model.totals[name] ? model.totals[name].net : 0), 0);
+    assert.ok(Math.abs(actual - expected) < 0.01, 'actual=' + actual + ' expected=' + expected);
+    assert.deepEqual(model.order, order);
+});
+
 console.log('\nВсе проверки пройдены.');
