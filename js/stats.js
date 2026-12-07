@@ -1000,6 +1000,9 @@
                     if (labelY < area.top + 8) labelY = y + 14;
                     if (labelY > area.bottom - 8) labelY = y - 8;
                     var text = opts.format === 'signed' ? signed(value) : formatRate(value);
+                    ctx.fillStyle = (opts.highlightIndex != null && i === opts.highlightIndex && opts.highlightColor)
+                        ? opts.highlightColor
+                        : 'rgba(31, 35, 40, 0.82)';
                     ctx.strokeText(text, element.x, labelY);
                     ctx.fillText(text, element.x, labelY);
                 }
@@ -1105,7 +1108,7 @@
         return tooltip;
     }
 
-    function renderMainTooltip(context, periods, yearly) {
+    function renderMainTooltip(context, periods, yearly, extra) {
         var tooltip = context.tooltip;
         var element = ensureChartTooltip(context.chart.canvas);
         if (!element) return;
@@ -1135,6 +1138,15 @@
             + '<div class="stats-chart-tooltip-row"><span>' + tr('Отход', 'Withdrawal') + '</span>'
             + '<b class="loss">−' + formatNumber(period.loss) + '</b></div>'
             + months
+            + (function () {
+                if (!extra || !Array.isArray(extra.average)) return '';
+                var index = tooltip.dataPoints[0].dataIndex;
+                var average = extra.average[index];
+                if (typeof average !== 'number' || !isFinite(average)) return '';
+                return '<div class="stats-chart-tooltip-row"><span>'
+                    + escapeHtml(extra.averageLabel || tr('Средний темп за всё время', 'All-time average rate')) + '</span><b>'
+                    + signedRate(average) + ' ' + unitRate() + '</b></div>';
+            })()
             + '<div class="stats-chart-tooltip-meta">' + formatDate(period.from) + ' — ' + formatDate(period.to)
             + ' · ' + unitDays(period.days) + '<br>' + tr('Темп: ', 'Rate: ') + signed(period.rate) + ' ' + unitRate() + '</div>';
         element.classList.remove('hidden');
@@ -1357,11 +1369,18 @@
         var averages = window.StatsSeries && window.StatsSeries.averageRateSeries
             ? window.StatsSeries.averageRateSeries(data.periods || [], periods, yearly)
             : [];
+        var lastFullIndex = -1;
+        for (var index = chartPeriods.length - 1; index >= 0; index--) {
+            if (!chartPeriods[index].partial) { lastFullIndex = index; break; }
+        }
         var labels = chartPeriods.map(function (period) {
             return (yearly ? period.month : shortMonth(period.month)) + (period.partial ? '*' : '');
         });
         var colors = chartPeriods.map(function (period, index) {
             var positive = rates[index] >= 0;
+            if (index === lastFullIndex) {
+                return positive ? 'rgba(224, 27, 11, 1)' : 'rgba(47, 99, 184, 1)';
+            }
             var alpha = positive
                 ? (period.partial ? 0.24 : 0.45)
                 : (period.partial ? 0.20 : 0.35);
@@ -1434,11 +1453,21 @@
                     legend: { display: false },
                     currentLevel: { value: lastRate },
                     yearSeparators: { periods: yearly ? [] : chartPeriods },
-                    barValues: { enabled: state.paceDetail, datasets: [0], minWidth: 9 },
+                    barValues: {
+                        enabled: state.paceDetail,
+                        datasets: [0],
+                        minWidth: 9,
+                        format: 'rate',
+                        highlightIndex: lastFullIndex,
+                        highlightColor: lastFullIndex >= 0 && rates[lastFullIndex] >= 0 ? MAIN_GAIN : MAIN_LOSS
+                    },
                     tooltip: {
                         enabled: false,
                         external: function (context) {
-                            renderMainTooltip(context, chartPeriods, yearly);
+                            renderMainTooltip(context, chartPeriods, yearly, {
+                                average: averages,
+                                averageLabel: tr('Средний темп за всё время', 'All-time average rate')
+                            });
                         }
                     }
                 },
