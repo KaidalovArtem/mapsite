@@ -48,17 +48,17 @@
     // остаются в таблице с прочерками — геометрию для них ещё нужно нарезать.
     var DIRECTION_ROWS = [
         { id: 'chernihiv', ru: 'Черниговская зона безопасности', en: 'Chernihiv security zone' },
-        { id: 'sumy', ru: 'Сумская зона безопасности', en: 'Sumy security zone' },
-        { id: 'kursk', ru: 'Курская область', en: 'Kursk region' },
-        { id: 'kharkiv', ru: 'Харьковская зона безопасности', en: 'Kharkiv security zone' },
-        { id: 'kupyansk', ru: 'Купянское направление', en: 'Kupyansk direction' },
-        { id: 'borovaya', ru: 'Сватово-Боровая', en: 'Svatovo–Borovaya' },
-        { id: 'krasnolimansk', ru: 'Краснолиманское направление', en: 'Krasny Liman direction' },
-        { id: 'slavyansk', ru: 'Славянское направление', en: 'Slavyansk direction' },
-        { id: 'krasnoarmeysk', ru: 'Красноармейское направление', en: 'Krasnoarmeysk direction' },
-        { id: 'donetsk_zaporizhzhia', ru: 'Южнодонецко-Запорожское направление', en: 'South Donetsk–Zaporizhzhia direction' },
-        { id: 'dnipropetrovsk', ru: 'Днепропетровская зона безопасности', en: 'Dnipropetrovsk security zone' },
-        { id: 'orekhiv', ru: 'Днепровско-Запорожское направление', en: 'Dnipro–Zaporizhzhia direction' },
+        { id: 'sumy', ru: 'Сумская зона безопасности', en: 'Sumy security zone', places: 'Сумская область' },
+        { id: 'kursk', ru: 'Курская область', en: 'Kursk region', places: 'Суджа, Глушково, Тёткино' },
+        { id: 'kharkiv', ru: 'Харьковская зона безопасности', en: 'Kharkiv security zone', places: 'Золочев, Липцы, Волчанск, Великий Бурлук' },
+        { id: 'kupyansk', ru: 'Купянское направление', en: 'Kupyansk direction', places: 'Купянск, Двуречная, Купянск-Узловой' },
+        { id: 'borovaya', ru: 'Сватово-Боровая', en: 'Svatovo–Borovaya', places: 'Сватово, Боровая, Изюм' },
+        { id: 'krasnolimansk', ru: 'Краснолиманское направление', en: 'Krasny Liman direction', places: 'Кременная, Красный Лиман' },
+        { id: 'slavyansk', ru: 'Славянское направление', en: 'Slavyansk direction', places: 'Северск, Часов Яр, Артёмовск, Дзержинск, Константиновка, Краматорск, Славянск' },
+        { id: 'krasnoarmeysk', ru: 'Красноармейское направление', en: 'Krasnoarmeysk direction', places: 'Авдеевка, Курахово, Новогродовка, Димитров, Красноармейск, Доброполье' },
+        { id: 'donetsk_zaporizhzhia', ru: 'Южнодонецко-Запорожское направление', en: 'South Donetsk–Zaporizhzhia direction', places: 'Угледар, Великая Новосёлка, Гуляйполе, Новониколаевка' },
+        { id: 'dnipropetrovsk', ru: 'Днепропетровская зона безопасности', en: 'Dnipropetrovsk security zone', places: 'Покровское, Межевая, Павлоград' },
+        { id: 'orekhiv', ru: 'Днепровско-Запорожское направление', en: 'Dnipro–Zaporizhzhia direction', places: 'Орехов, Каменское, Степногорск, Камышеваха' },
         { id: 'herson', ru: 'Херсонское направление', en: 'Kherson direction' }
     ];
     var DIRECTION_LABELS = {};
@@ -2382,13 +2382,18 @@
             if (direction) rowClasses.push('is-clickable');
             if (inactive) rowClasses.push('is-inactive');
             if (direction && selectedIds.indexOf(direction.id) !== -1) rowClasses.push('is-selected');
+            var meta = DIRECTION_LABELS[row.id];
+            var places = meta && meta.places;
+            var placesAttr = places
+                ? ' title="' + escapeHtml(tr('Населённые пункты: ', 'Settlements: ') + places) + '"'
+                : '';
             rows.push('<tr class="' + rowClasses.join(' ') + '"'
                 + (direction ? ' data-direction="' + escapeHtml(direction.id) + '" tabindex="0"' : '')
                 + '>'
                 + '<td class="num stats-matrix-total ' + (total > 0 ? 'net-pos' : total < 0 ? 'net-neg' : 'is-zero') + '">'
                 + escapeHtml(direction ? matrixValue(total) : '—') + '</td>'
                 + cells
-                + '<td class="stats-matrix-name">' + escapeHtml(row.label) + '</td></tr>');
+                + '<td class="stats-matrix-name"' + placesAttr + '>' + escapeHtml(row.label) + '</td></tr>');
         });
         body.innerHTML = rows.join('');
 
