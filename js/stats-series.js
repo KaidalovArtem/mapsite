@@ -143,5 +143,23 @@
         };
     }
 
-    return { averageRateSeries: averageRateSeries, groupSeries: groupSeries };
+    /**
+     * Симметричная граница шкалы: не меньше 50, кратна 50 и не больше cap.
+     * Нужна, чтобы один выброс не сжимал остальные столбики.
+     */
+    function clipBound(values, cap) {
+        var limit = Math.max(50, Number(cap) || 300);
+        var maxAbs = 0;
+        (Array.isArray(values) ? values : []).forEach(function (value) {
+            var number = Math.abs(Number(value));
+            if (isFinite(number) && number > maxAbs) maxAbs = number;
+        });
+        return Math.min(limit, Math.max(50, Math.ceil(maxAbs / 50) * 50));
+    }
+
+    return {
+        averageRateSeries: averageRateSeries,
+        groupSeries: groupSeries,
+        clipBound: clipBound
+    };
 });

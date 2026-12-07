@@ -446,4 +446,16 @@ test('groupSeries: суммы stats.json сходятся с помесячны�
     assert.deepEqual(model.order, order);
 });
 
+test('clipBound: пустой и малый ряд дают 50', () => {
+    assert.equal(StatsSeries.clipBound([]), 50);
+    assert.equal(StatsSeries.clipBound([0, 3.2, -1.1]), 50);
+});
+
+test('clipBound: округляет вверх до 50 и ограничивает 300', () => {
+    assert.equal(StatsSeries.clipBound([73.2]), 100);
+    assert.equal(StatsSeries.clipBound([-120]), 150);
+    assert.equal(StatsSeries.clipBound([292.7]), 300);
+    assert.equal(StatsSeries.clipBound([-941.11, 454.23, 301]), 300);
+});
+
 console.log('\nВсе проверки пройдены.');
