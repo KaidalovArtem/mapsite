@@ -353,6 +353,10 @@ code {
     white-space: nowrap;
 }
 
+#groups-pie-block .stats-panel-title-row h3 {
+    white-space: nowrap;
+}
+
 /* У первого графика темпа заголовок дублирует название ката.
    На странице оставляем заголовок ката, а в PNG возвращаем заголовок графика. */
 #pace-chart-block .stats-panel-title-row h3 {

@@ -2071,6 +2071,99 @@
         scrollGroupsToEnd();
     }
 
+    function renderGroupPie(model, periods) {
+        var block = document.getElementById('groups-pie-block');
+        var canvas = document.getElementById('groups-pie-chart');
+        if (!block || !canvas) return;
+        var wrap = canvas.closest('.stats-chart-wrap');
+        var fallback = document.getElementById('groups-pie-fallback');
+        var note = document.getElementById('groups-pie-note');
+        var values = model.order.map(function (name) {
+            return model.totals[name] ? Number(model.totals[name].gain) || 0 : 0;
+        });
+        var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+        if (!(total > 0)) {
+            destroyChart('groupsPie');
+            block.classList.add('hidden');
+            if (note) note.textContent = '';
+            return;
+        }
+        if (typeof Chart === 'undefined') {
+            block.classList.remove('hidden');
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        block.classList.remove('hidden');
+        chartAvailable(wrap, fallback);
+        var colors = model.order.map(function (name) {
+            return GROUPING_COLORS[name] || '#6c757d';
+        });
+        var share = function (value) { return total > 0 ? value / total * 100 : 0; };
+        destroyChart('groupsPie');
+        charts.groupsPie = new Chart(canvas.getContext('2d'), {
+            type: 'pie',
+            data: {
+                labels: model.order.map(function (name) { return groupDisplayName(name); }),
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        onClick: function () {},
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 9,
+                            boxHeight: 9,
+                            padding: 12,
+                            color: '#495057',
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 },
+                            generateLabels: function (chart) {
+                                var data = chart.data;
+                                return data.labels.map(function (label, index) {
+                                    var value = Number(data.datasets[0].data[index]) || 0;
+                                    return {
+                                        text: label + ' — ' + signed(value) + ' ' + unitKm2() + ' (' + formatNumber(share(value)) + ' %)',
+                                        fillStyle: colors[index],
+                                        strokeStyle: colors[index],
+                                        lineWidth: 0,
+                                        hidden: false,
+                                        index: index
+                                    };
+                                });
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(31, 35, 40, 0.94)',
+                        titleFont: { family: 'Roboto, Arial, sans-serif', size: 13 },
+                        bodyFont: { family: 'Roboto, Arial, sans-serif', size: 12 },
+                        padding: 10,
+                        callbacks: {
+                            label: function (context) {
+                                var value = Number(context.parsed) || 0;
+                                return context.label + ': ' + signed(value) + ' ' + unitKm2()
+                                    + ' (' + formatNumber(share(value)) + ' %)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        if (note) {
+            note.textContent = tr('Всего: ', 'Total: ') + '+' + formatNumber(total) + ' ' + unitKm2()
+                + ' · ' + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
+        }
+    }
+
     function renderGroups(data, periods) {
         var section = document.getElementById('groups');
         if (!section) return;
@@ -2086,6 +2179,7 @@
         section.classList.remove('hidden');
         renderGroupChart(periods, model);
         renderGroupTable(data, periods, model);
+        renderGroupPie(model, periods);
         var chartTitle = document.getElementById('groups-chart-title');
         if (chartTitle) {
             chartTitle.textContent = state.groupsGranularity === 'year'
