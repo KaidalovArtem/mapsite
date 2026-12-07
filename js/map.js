@@ -841,6 +841,8 @@ if (new URLSearchParams(window.location.search).has('directions') && typeof omni
 // залитые полигоны с подписями «контроль N %» и изменением за последний месяц.
 if (new URLSearchParams(window.location.search).has('regions')) {
     const regionNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+    // Доли контроля показываем с двумя знаками: 0,00 % и 83,75 % значат разное.
+    const regionShareNumber = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const regionLabelMinZoom = 8;
 
     function regionSigned(value) {
@@ -905,7 +907,7 @@ if (new URLSearchParams(window.location.search).has('regions')) {
         }
         html += '<span class="region-total-text">Площадь ЛДНР, Запорожской и Херсонской '
             + 'областей, находящаяся под контролем ВС РФ, от общей составляет <b>'
-            + regionNumber.format(share) + ' %</b>.</span></div>';
+            + regionShareNumber.format(share) + ' %</b>.</span></div>';
         if (!poltavaTooltip) {
             poltavaTooltip = L.tooltip({
                 permanent: true,
@@ -992,7 +994,7 @@ if (new URLSearchParams(window.location.search).has('regions')) {
             if (region && period) {
                 const netClass = region.net > 0 ? 'gain' : region.net < 0 ? 'loss' : '';
                 html += '<span class="direction-label-period">' + regionEscape(period.label) + '</span>'
-                    + '<span class="direction-label-row"><span>контроль</span><b>' + regionNumber.format(region.share) + ' %</b></span>'
+                    + '<span class="direction-label-row"><span>контроль</span><b>' + regionShareNumber.format(region.share) + ' %</b></span>'
                     + '<span class="direction-label-net' + (netClass ? ' ' + netClass : '') + '"><span>всего</span><b>'
                     + regionSigned(region.net) + ' км²</b></span>';
             }
