@@ -1523,6 +1523,16 @@ async function showUnitCompositionForProfileId(parentId, force = false) {
             marker.addTo(window.unitsUaLayer);
             window.unitsUaCompositionMarkers.push(marker);
         }
+
+        // Подстраиваем карту под все найденные геометки (макс. приближение 12)
+        const compositionPoints = [...window.unitsUaCompositionMarkers];
+        if (currentMarker) {
+            compositionPoints.push(currentMarker);
+        }
+        if (compositionPoints.length > 0) {
+            const compositionBounds = L.latLngBounds(compositionPoints.map(function(m) { return m.getLatLng(); }));
+            map.fitBounds(compositionBounds, { padding: [20, 20], maxZoom: 12 });
+        }
     } catch (error) {
         console.error('Ошибка загрузки "Состав" подразделения:', error);
     }
@@ -1702,7 +1712,7 @@ function updateUnitsUaButtonTitle() {
     const btn = document.getElementById('units-ua-btn');
     if (!btn) return;
     const t = translations[currentLang];
-    btn.title = t.showUnitsUa || 'Подразделения ВСУ';
+    btn.title = t.showUnitsUa || 'Подразделения ВФУ';
 }
 
 // Инициализация кнопки подразделений
@@ -1751,7 +1761,7 @@ function initUnitsUaButton() {
 
     window.isUnitsUaVisible = false;
     btn.classList.remove('active');
-    btn.title = t.showUnitsUa || 'Показать подразделения ВСУ';
+    btn.title = t.showUnitsUa || 'Показать подразделения ВФУ';
 }
 
 // Экспортируем новые функции

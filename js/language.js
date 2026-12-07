@@ -37,7 +37,7 @@ const translations = {
         showFortifications: 'Фортификации (Playfra map) Зеленый - Рвы, Белый - Надолбы, Голубой - Колючая проволока',
         // hideFortifications: 'Скрыть фортификации (Playfra map) Зеленый - Рвы, Белый - Надолбы, Голубой - Колючая проволока',
         
-        showUnitsUa: 'Подразделения ВСУ',
+        showUnitsUa: 'Подразделения ВФУ',
         // hideUnitsUa: 'Скрыть подразделения ВСУ',
         
         ruBtnTitle: "Текущий язык: Русский",
@@ -65,7 +65,7 @@ const translations = {
         
         viewSwitchMap: "Карта",
         viewSwitchSt1: "Статистика",
-        viewSwitchSt2: "Потери ВСУ",
+        viewSwitchSt2: "Потери ВФУ",
         viewSwitchStats: "Статистика",
         
         viewSwitchTlg:  "Гугл-карта",
