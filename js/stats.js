@@ -38,8 +38,7 @@
         yearPaceGranularity: 'month',
         groupsGranularity: 'month',
         groupsDetail: false,
-        series: { net: true, gain: true, loss: true },
-        yearAverage: false
+        series: { net: true, gain: true, loss: true }
     };
     var GROUP_FALLBACK = 'Без группы';
     var DIRECTION_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#0f8b8d',
@@ -863,72 +862,6 @@
         }
     };
 
-    // Пунктир по годам: среднее месячных значений каждой включённой серии.
-    var yearAveragePlugin = {
-        id: 'yearAverage',
-        afterDatasetsDraw: function (chart) {
-            var opts = chart.options.plugins.yearAverage;
-            if (!opts || !opts.enabled) return;
-            var periods = opts.periods || [];
-            var values = opts.values || {};
-            var visible = opts.visible || {};
-            var area = chart.chartArea;
-            var xScale = chart.scales.x;
-            var yScale = chart.scales.y;
-            if (!area || !xScale || !yScale || !periods.length) return;
-            if (chart.data.labels.length !== periods.length) return;
-            var groups = [];
-            periods.forEach(function (period, index) {
-                var year = String(period.month || '').slice(0, 4);
-                if (!year) return;
-                var group = groups[groups.length - 1];
-                if (!group || group.year !== year) {
-                    groups.push({ year: year, from: index, to: index });
-                } else {
-                    group.to = index;
-                }
-            });
-            var series = [
-                { key: 'net', color: function (mean) { return mean >= 0 ? MAIN_GAIN : MAIN_LOSS; } },
-                { key: 'gain', color: function () { return MAIN_GAIN; } },
-                { key: 'loss', color: function () { return MAIN_LOSS; } }
-            ];
-            var ctx = chart.ctx;
-            groups.forEach(function (group) {
-                var left = group.from === 0
-                    ? area.left
-                    : (xScale.getPixelForTick(group.from - 1) + xScale.getPixelForTick(group.from)) / 2;
-                var right = group.to === periods.length - 1
-                    ? area.right
-                    : (xScale.getPixelForTick(group.to) + xScale.getPixelForTick(group.to + 1)) / 2;
-                series.forEach(function (item) {
-                    if (visible[item.key] === false) return;
-                    var data = values[item.key];
-                    if (!Array.isArray(data)) return;
-                    var sum = 0;
-                    var count = 0;
-                    for (var i = group.from; i <= group.to; i++) {
-                        var value = Number(data[i]);
-                        if (isFinite(value)) { sum += value; count += 1; }
-                    }
-                    if (!count) return;
-                    var mean = sum / count;
-                    var y = yScale.getPixelForValue(mean);
-                    if (!isFinite(y) || y < area.top || y > area.bottom) return;
-                    ctx.save();
-                    ctx.setLineDash([6, 4]);
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeStyle = item.color(mean);
-                    ctx.beginPath();
-                    ctx.moveTo(left, y);
-                    ctx.lineTo(right, y);
-                    ctx.stroke();
-                    ctx.restore();
-                });
-            });
-        }
-    };
-
     var currentLevelPlugin = {
         id: 'currentLevel',
         afterDatasetsDraw: function (chart) {
@@ -1291,15 +1224,6 @@
                     'Advance — above zero, withdrawal — below zero, line — total. * — incomplete year. Dashed line — last year level. ') + shown
                 : tr('Продвижение — выше нуля, отход — ниже нуля, линия — всего. * — неполный месяц. Пунктир — уровень последнего периода, вертикальные линии — годы. ',
                     'Advance — above zero, withdrawal — below zero, line — total. * — incomplete month. Dashed line — last period level, vertical lines — years. ') + shown;
-            if (!yearly && state.yearAverage) {
-                sub.textContent += ' ' + tr('Пунктир по годам — среднегодовое значение включённых серий.',
-                    'Dashed by year — yearly average of the enabled series.');
-            }
-        }
-        var yearAverageButton = document.getElementById('stats-year-average');
-        if (yearAverageButton) {
-            yearAverageButton.classList.toggle('hidden', yearly);
-            yearAverageButton.setAttribute('aria-pressed', state.yearAverage ? 'true' : 'false');
         }
         var currentNote = document.getElementById('stats-chart-level-note');
         if (currentNote) {
@@ -1315,7 +1239,7 @@
         destroyChart('main');
         charts.main = new Chart(canvas.getContext('2d'), {
             type: 'bar',
-            plugins: [currentLevelPlugin, yearSeparatorsPlugin, detailLabelsPlugin, yearAveragePlugin],
+            plugins: [currentLevelPlugin, yearSeparatorsPlugin, detailLabelsPlugin],
             data: {
                 labels: labels,
                 datasets: [
@@ -1392,12 +1316,6 @@
                     currentLevel: { value: lastNet },
                     yearSeparators: { periods: yearly ? [] : chartPeriods },
                     detailLabels: { enabled: state.detail },
-                    yearAverage: {
-                        enabled: state.yearAverage && !yearly,
-                        periods: chartPeriods,
-                        values: { net: nets, gain: gains, loss: losses },
-                        visible: state.series
-                    },
                     tooltip: {
                         enabled: false,
                         external: function (context) {
@@ -3505,15 +3423,6 @@
                 }
             });
         });
-
-        var yearAverageButton = document.getElementById('stats-year-average');
-        if (yearAverageButton) {
-            yearAverageButton.addEventListener('click', function () {
-                state.yearAverage = !state.yearAverage;
-                yearAverageButton.setAttribute('aria-pressed', state.yearAverage ? 'true' : 'false');
-                if (state.data) renderMainChart(filterPeriods(state.data.periods, state.range));
-            });
-        }
 
         var rangeSelect = document.getElementById('stats-range-select');
         if (rangeSelect) {
