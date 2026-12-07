@@ -349,6 +349,10 @@ code {
     font-size: var(--font-size-lg);
 }
 
+#groups-chart-title {
+    white-space: nowrap;
+}
+
 /* У первого графика темпа заголовок дублирует название ката.
    На странице оставляем заголовок ката, а в PNG возвращаем заголовок графика. */
 #pace-chart-block .stats-panel-title-row h3 {
@@ -516,6 +520,28 @@ code {
 .stats-chart-wrap canvas {
     width: 100% !important;
     height: 100% !important;
+}
+
+.stats-chart-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    scrollbar-width: thin;
+}
+
+.stats-chart-scroll-inner {
+    height: 420px;
+    min-width: 100%;
+}
+
+.stats-chart-wrap--groups {
+    height: 420px;
+    overflow: visible;
+}
+
+.stats-chart-wrap--pie {
+    height: 420px;
+    margin-top: 8px;
 }
 
 .stats-legend {
@@ -737,6 +763,10 @@ code {
 }
 
 .stats-png-wide .stats-matrix-wrap {
+    overflow: visible;
+}
+
+.stats-png-wide .stats-chart-scroll {
     overflow: visible;
 }
 

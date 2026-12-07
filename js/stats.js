@@ -25,7 +25,7 @@
     var numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
     var shareFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var rateFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-    var charts = { main: null, total: null, direction: null, groups: null, region: null, pace: null, yearPace: null };
+    var charts = { main: null, total: null, direction: null, groups: null, groupsPie: null, region: null, pace: null, yearPace: null };
     var state = {
         data: null,
         range: 'all',
@@ -35,10 +35,11 @@
         granularity: 'month',
         paceGranularity: 'month',
         paceDetail: false,
-        yearPaceGranularity: 'month'
+        yearPaceGranularity: 'month',
+        groupsGranularity: 'month',
+        groupsDetail: false
     };
     var GROUP_FALLBACK = 'Без группы';
-    var GROUP_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#6c757d'];
     var DIRECTION_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#0f8b8d',
         '#d1495b', '#3d5a80', '#8a5a44', '#5c8001', '#9c6644', '#6c757d', '#bc6c25'];
     var YEAR_COLORS = { '2023': '#8a5a44', '2024': '#5c8001', '2025': '#2f63b8' };
@@ -87,6 +88,17 @@
         'Без группы': 'No group',
         'Тест': 'Test'
     };
+    // Порядок и цвета группировок из ТЗ; незнакомые группы уходят в конец.
+    var GROUPING_ORDER = ['Север', 'Запад', 'Юг', 'Центр', 'Восток', 'Днепр'];
+    var GROUPING_COLORS = {
+        'Север': '#3399ff',
+        'Запад': '#339966',
+        'Юг': '#ffcc00',
+        'Центр': '#cccccc',
+        'Восток': '#ff3333',
+        'Днепр': '#33cccc'
+    };
+    var GROUPS_VISIBLE_MONTHS = 12;
 
     function isEn() {
         return lang === 'en';
@@ -987,7 +999,7 @@
                     var labelY = value >= 0 ? y - 6 : y + 12;
                     if (labelY < area.top + 8) labelY = y + 14;
                     if (labelY > area.bottom - 8) labelY = y - 8;
-                    var text = formatRate(value);
+                    var text = opts.format === 'signed' ? signed(value) : formatRate(value);
                     ctx.strokeText(text, element.x, labelY);
                     ctx.fillText(text, element.x, labelY);
                 }
@@ -1888,61 +1900,56 @@
         });
     }
 
-    function buildGroupModel(data, periods) {
-        var order = [];
-        var map = {};
-        var idToGroup = {};
-        var directions = data.directions || [];
-        for (var i = 0; i < directions.length; i++) {
-            var group = directionGroup(directions[i]);
-            if (!map[group]) {
-                map[group] = { name: group, directionIds: [], totals: emptyTotals() };
-                order.push(group);
-            }
-            map[group].directionIds.push(directions[i].id);
-            idToGroup[directions[i].id] = group;
-        }
-
-        for (var g = 0; g < order.length; g++) {
-            var item = map[order[g]];
-            var totals = emptyTotals();
-            for (var d = 0; d < item.directionIds.length; d++) {
-                var direction = findDirection(data, item.directionIds[d]);
-                if (!direction) continue;
-                var directionSummary = directionTotals(direction, state.range);
-                totals.gain += directionSummary.gain;
-                totals.loss += directionSummary.loss;
-                totals.net += directionSummary.net;
-                totals.days += directionSummary.days;
-                totals.count += directionSummary.count;
-            }
-            item.totals = totals;
-        }
-
-        var periodGroups = periods.map(function (period) {
-            var values = {};
-            for (var k = 0; k < order.length; k++) values[order[k]] = 0;
-            var periodDirections = period.directions || [];
-            for (var j = 0; j < periodDirections.length; j++) {
-                var name = idToGroup[periodDirections[j].id];
-                if (name && values[name] != null) values[name] += Number(periodDirections[j].net) || 0;
-            }
-            return {
-                period: period,
-                values: values,
-                unassigned: period.unassigned ? Number(period.unassigned.net) || 0 : 0
-            };
+    function renderGroupTable(data, periods, model) {
+        var rows = model.order.map(function (name) {
+            var totals = model.totals[name];
+            var count = 0;
+            (data.directions || []).forEach(function (direction) {
+                if (directionGroup(direction) === name) count += 1;
+            });
+            return '<tr>'
+                + '<td>' + escapeHtml(groupDisplayName(name)) + ' <span class="muted">(' + count + ')</span></td>'
+                + '<td class="num gain">' + (totals.gain > 0 ? '+' + formatNumber(totals.gain) : '0') + '</td>'
+                + '<td class="num loss">' + (totals.loss > 0 ? '−' + formatNumber(totals.loss) : '0') + '</td>'
+                + '<td class="num ' + (totals.net > 0 ? 'net-pos' : totals.net < 0 ? 'net-neg' : 'muted') + '">' + signed(totals.net) + '</td>'
+                + '</tr>';
         });
 
-        return {
-            order: order,
-            map: map,
-            periodGroups: periodGroups,
-            unassigned: unassignedTotals(data, state.range)
-        };
+        var unassigned = unassignedTotals(data, state.range);
+        if (unassigned.gain || unassigned.loss || unassigned.net) {
+            rows.push('<tr class="is-unassigned">'
+                + '<td>' + tr('Вне направлений', 'Unassigned') + '</td>'
+                + '<td class="num gain">' + (unassigned.gain > 0 ? '+' + formatNumber(unassigned.gain) : '0') + '</td>'
+                + '<td class="num loss">' + (unassigned.loss > 0 ? '−' + formatNumber(unassigned.loss) : '0') + '</td>'
+                + '<td class="num">' + signed(unassigned.net) + '</td>'
+                + '</tr>');
+        }
+
+        var total = summarize(periods);
+        rows.push('<tr class="is-total">'
+            + '<td>' + tr('Итого', 'Total') + '</td>'
+            + '<td class="num gain">+' + formatNumber(total.gain) + '</td>'
+            + '<td class="num loss">−' + formatNumber(total.loss) + '</td>'
+            + '<td class="num">' + signed(total.net) + '</td>'
+            + '</tr>');
+        document.getElementById('stats-groups-body').innerHTML = rows.join('');
     }
 
-    function renderGroupChart(data, periods, model) {
+    function applyGroupsWidth(model) {
+        var inner = document.getElementById('groups-chart-inner');
+        if (!inner) return;
+        var count = model && model.labels ? model.labels.length : 0;
+        var factor = state.groupsGranularity === 'year' ? 1 : Math.max(1, count / GROUPS_VISIBLE_MONTHS);
+        inner.style.width = 'calc(100% * ' + factor.toFixed(4) + ')';
+    }
+
+    function scrollGroupsToEnd() {
+        var scroll = document.getElementById('groups-chart-scroll');
+        if (!scroll) return;
+        window.requestAnimationFrame(function () { scroll.scrollLeft = scroll.scrollWidth; });
+    }
+
+    function renderGroupChart(periods, model) {
         var canvas = document.getElementById('groups-chart');
         if (!canvas) return;
         var wrap = canvas.closest('.stats-chart-wrap');
@@ -1951,35 +1958,30 @@
             chartUnavailable(wrap, fallback);
             return;
         }
-        if (!periods.length || !model.order.length) {
+        if (!model.labels.length || !model.order.length) {
             chartUnavailable(wrap, fallback);
             return;
         }
         chartAvailable(wrap, fallback);
 
-        var labels = periods.map(function (period) {
-            return shortMonth(period.month) + (period.partial ? '*' : '');
+        var yearly = state.groupsGranularity === 'year';
+        // Подписи по 6 столбикам читаются только в годовом режиме:
+        // в месячном на кадр приходится ~72 тонких столбика.
+        var detailButton = document.getElementById('stats-groups-detail');
+        if (detailButton) detailButton.classList.toggle('hidden', !yearly);
+        var labels = model.labels.map(function (label, index) {
+            return (yearly ? label : shortMonth(label)) + (model.partial[index] ? '*' : '');
         });
-        var datasets = model.order.map(function (name, index) {
+        var datasets = model.order.map(function (name) {
             return {
                 label: groupDisplayName(name),
-                data: model.periodGroups.map(function (item) { return item.values[name] || 0; }),
-                backgroundColor: GROUP_COLORS[index % GROUP_COLORS.length],
+                data: model.net[name],
+                backgroundColor: GROUPING_COLORS[name] || '#6c757d',
                 borderRadius: 2,
-                maxBarThickness: 24,
-                stack: 'net'
+                maxBarThickness: yearly ? 56 : 16,
+                order: 1
             };
         });
-        if (data.unassigned) {
-            datasets.push({
-                label: tr('Вне направлений', 'Unassigned'),
-                data: model.periodGroups.map(function (item) { return item.unassigned; }),
-                backgroundColor: '#9aa0a6',
-                borderRadius: 2,
-                maxBarThickness: 24,
-                stack: 'net'
-            });
-        }
 
         destroyChart('groups');
         charts.groups = new Chart(canvas.getContext('2d'), {
@@ -2011,35 +2013,43 @@
                         padding: 10,
                         callbacks: {
                             title: function (items) {
-                                var period = periods[items[0].dataIndex];
-                                return period ? fullMonthLabel(period.month) : '';
+                                var label = model.labels[items[0].dataIndex];
+                                return yearly ? label : fullMonthLabel(label);
                             },
                             label: function (context) {
                                 return context.dataset.label + ': ' + signed(context.parsed.y) + ' ' + unitKm2();
                             },
-                            afterBody: function (items) {
-                                var period = periods[items[0].dataIndex];
-                                if (!period) return '';
-                                return [tr('Всего: ', 'Total: ') + signed(period.net) + ' ' + unitKm2()];
+                            footer: function (items) {
+                                if (!items.length) return '';
+                                var total = 0;
+                                items.forEach(function (item) { total += Number(item.parsed.y) || 0; });
+                                return tr('Итого: ', 'Total: ') + signed(total) + ' ' + unitKm2();
                             }
                         }
-                    }
+                    },
+                    barValues: {
+                        enabled: state.groupsDetail && yearly,
+                        datasets: 'all',
+                        minWidth: 16,
+                        format: 'signed'
+                    },
+                    yearSeparators: { periods: yearly ? [] : periods }
                 },
                 scales: {
                     x: {
-                        stacked: true,
+                        stacked: false,
                         grid: { display: false },
                         ticks: {
                             color: '#6c757d',
                             maxRotation: 0,
-                            autoSkip: true,
-                            maxTicksLimit: 14,
+                            autoSkip: false,
                             font: { family: 'Roboto, Arial, sans-serif', size: 11 }
                         }
                     },
                     y: {
-                        stacked: true,
+                        stacked: false,
                         beginAtZero: true,
+                        position: 'right',
                         grid: { color: 'rgba(0, 0, 0, 0.07)' },
                         ticks: {
                             color: '#6c757d',
@@ -2054,8 +2064,11 @@
                         }
                     }
                 }
-            }
+            },
+            plugins: [yearSeparatorsPlugin, barValuesPlugin]
         });
+        applyGroupsWidth(model);
+        scrollGroupsToEnd();
     }
 
     function renderGroups(data, periods) {
@@ -2065,52 +2078,29 @@
             section.classList.add('hidden');
             return;
         }
-
-        var model = buildGroupModel(data, periods);
+        var model = window.StatsSeries.groupSeries(data.directions, periods, GROUPING_ORDER, state.groupsGranularity === 'year');
         if (!model.order.length) {
             section.classList.add('hidden');
             return;
         }
-
-        var rows = model.order.map(function (name) {
-            var totals = model.map[name].totals;
-            return '<tr>'
-                + '<td>' + escapeHtml(groupDisplayName(name)) + ' <span class="muted">(' + model.map[name].directionIds.length + ')</span></td>'
-                + '<td class="num gain">' + (totals.gain > 0 ? '+' + formatNumber(totals.gain) : '0') + '</td>'
-                + '<td class="num loss">' + (totals.loss > 0 ? '−' + formatNumber(totals.loss) : '0') + '</td>'
-                + '<td class="num ' + (totals.net > 0 ? 'net-pos' : totals.net < 0 ? 'net-neg' : 'muted') + '">' + signed(totals.net) + '</td>'
-                + '</tr>';
-        });
-
-        if (data.unassigned) {
-            var unassigned = model.unassigned;
-            rows.push('<tr class="is-unassigned">'
-                + '<td>' + tr('Вне направлений', 'Unassigned') + '</td>'
-                + '<td class="num gain">' + (unassigned.gain > 0 ? '+' + formatNumber(unassigned.gain) : '0') + '</td>'
-                + '<td class="num loss">' + (unassigned.loss > 0 ? '−' + formatNumber(unassigned.loss) : '0') + '</td>'
-                + '<td class="num">' + signed(unassigned.net) + '</td>'
-                + '</tr>');
+        section.classList.remove('hidden');
+        renderGroupChart(periods, model);
+        renderGroupTable(data, periods, model);
+        var chartTitle = document.getElementById('groups-chart-title');
+        if (chartTitle) {
+            chartTitle.textContent = state.groupsGranularity === 'year'
+                ? tr('Нетто по годам, км²', 'Net by years, km²')
+                : tr('Нетто по месяцам, км²', 'Net by months, km²');
         }
-
-        var total = summarize(totalsPeriods(periods, state.range));
-        rows.push('<tr class="is-total">'
-            + '<td>' + tr('Итого', 'Total') + '</td>'
-            + '<td class="num gain">+' + formatNumber(total.gain) + '</td>'
-            + '<td class="num loss">−' + formatNumber(total.loss) + '</td>'
-            + '<td class="num">' + signed(total.net) + '</td>'
-            + '</tr>');
-        document.getElementById('stats-groups-body').innerHTML = rows.join('');
-
         var sub = document.getElementById('stats-groups-sub');
         if (sub) {
-            sub.textContent = tr('Всего по группам; показано ', 'Totals by group; showing ') + periodsCaption(totalsPeriods(periods, state.range)) + tr('. * — неполный месяц.', '. * — incomplete month.');
+            sub.textContent = tr('Нетто по группировкам · ', 'Net by groupings · ')
+                + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
         }
         var note = document.getElementById('stats-groups-note');
         if (note) {
             note.textContent = tr('Группы заданы в KML границ. В скобках — число направлений в группе. «Вне направлений» — компоненты, не попавшие ни в один сектор.', 'Groups are defined in the border KML. The number in parentheses is the number of directions in the group. Unassigned components do not fall into any sector.');
         }
-        section.classList.remove('hidden');
-        renderGroupChart(data, periods, model);
     }
 
     function defaultDirection(data) {
@@ -3059,40 +3049,75 @@
         if (!frame) return;
         var name = button.getAttribute('data-file') || 'territory';
         var pngPadding = frame.id === 'pace-chart-block' || frame.id === 'year-pace-block' ? 32 : 0;
-        var wide = !!frame.querySelector('.stats-matrix-wrap');
+        var scroll = frame.querySelector('.stats-chart-scroll');
+        var inner = scroll ? scroll.querySelector('.stats-chart-scroll-inner') : null;
+        var canvas = scroll ? scroll.querySelector('canvas') : null;
+        var chart = canvas && window.Chart ? window.Chart.getChart(canvas) : null;
+        var wide = !!frame.querySelector('.stats-matrix-wrap') || !!scroll;
+        var fullWidth = scroll ? Math.ceil(scroll.scrollWidth) : 0;
+        var saved = null;
         if (wide) frame.classList.add('stats-png-wide');
         frame.classList.add('stats-png-export');
         function cleanup() {
-            if (wide) frame.classList.remove('stats-png-wide');
+            if (saved) {
+                frame.style.width = saved.frame;
+                if (inner) inner.style.width = saved.inner;
+                if (scroll) {
+                    scroll.style.overflow = saved.overflow;
+                    scroll.scrollLeft = saved.scrollLeft;
+                }
+                if (chart) chart.resize();
+            }
+            frame.classList.remove('stats-png-wide');
             frame.classList.remove('stats-png-export');
         }
         function fallback() {
-            var canvas = frame.querySelector('canvas');
-            if (canvas) savePngCanvas(canvas, name, pngPadding);
+            var canvasFallback = frame.querySelector('canvas');
+            if (canvasFallback) savePngCanvas(canvasFallback, name, pngPadding);
         }
-        var lib = window.modernScreenshot;
-        if (lib && typeof lib.domToPng === 'function') {
-            lib.domToPng(frame, {
-                backgroundColor: '#ffffff',
-                scale: 2,
-                font: false,
-                filter: pngFilter,
-                onCloneNode: function (node) {
-                    if (node.tagName === 'H2') node.style.whiteSpace = 'nowrap';
-                }
-            }).then(function (dataUrl) {
-                if (pngPadding) savePngDataUrlPadded(dataUrl, name, pngPadding);
-                else savePngDataUrl(dataUrl, name);
-            }).catch(function (error) {
-                console.error('Не удалось сохранить PNG:', error);
-                fallback();
-            }).finally(cleanup);
+        function exportNow() {
+            var lib = window.modernScreenshot;
+            if (lib && typeof lib.domToPng === 'function') {
+                lib.domToPng(frame, {
+                    backgroundColor: '#ffffff',
+                    scale: 2,
+                    font: false,
+                    filter: pngFilter,
+                    onCloneNode: function (node) {
+                        if (node.tagName === 'H2' || node.tagName === 'H3') node.style.whiteSpace = 'nowrap';
+                    }
+                }).then(function (dataUrl) {
+                    if (pngPadding) savePngDataUrlPadded(dataUrl, name, pngPadding);
+                    else savePngDataUrl(dataUrl, name);
+                }).catch(function (error) {
+                    console.error('Не удалось сохранить PNG:', error);
+                    fallback();
+                }).finally(cleanup);
+                return;
+            }
+            fallback();
+            cleanup();
+        }
+        if (scroll) {
+            // Широкий график: разворачиваем прокрутку на всю ширину и даём
+            // Chart.js перерисоваться, иначе в PNG попадёт только видимое окно.
+            saved = {
+                frame: frame.style.width || '',
+                inner: inner ? inner.style.width || '' : '',
+                overflow: scroll.style.overflow || '',
+                scrollLeft: scroll.scrollLeft
+            };
+            frame.style.width = fullWidth + 'px';
+            if (inner) inner.style.width = fullWidth + 'px';
+            scroll.style.overflow = 'visible';
+            window.requestAnimationFrame(function () {
+                if (chart) chart.resize();
+                window.requestAnimationFrame(exportNow);
+            });
             return;
         }
-        fallback();
-        cleanup();
+        exportNow();
     }
-
     function updateGranularityControls(selector, attribute, value) {
         document.querySelectorAll(selector).forEach(function (button) {
             var active = button.getAttribute(attribute) === value;
@@ -3206,6 +3231,26 @@
             });
         });
 
+        document.querySelectorAll('#groups [data-groups-granularity]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var value = button.getAttribute('data-groups-granularity') === 'year' ? 'year' : 'month';
+                if (state.groupsGranularity === value) return;
+                state.groupsGranularity = value;
+                updateGranularityControls('#groups [data-groups-granularity]', 'data-groups-granularity', value);
+                if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
+            });
+        });
+
+        var groupsDetailButton = document.getElementById('stats-groups-detail');
+        if (groupsDetailButton) {
+            groupsDetailButton.addEventListener('click', function () {
+                state.groupsDetail = !state.groupsDetail;
+                groupsDetailButton.classList.toggle('is-active', state.groupsDetail);
+                groupsDetailButton.setAttribute('aria-pressed', state.groupsDetail ? 'true' : 'false');
+                if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
+            });
+        }
+
         var rangeSelect = document.getElementById('stats-range-select');
         if (rangeSelect) {
             rangeSelect.addEventListener('change', function () {
@@ -3232,7 +3277,12 @@
                 setFoldOpen(fold, true);
             });
             fold.addEventListener('toggle', function () {
-                if (fold.open) window.requestAnimationFrame(resizeCharts);
+                if (fold.open) {
+                    window.requestAnimationFrame(function () {
+                        resizeCharts();
+                        if (fold.id === 'groups') scrollGroupsToEnd();
+                    });
+                }
             });
         });
 
