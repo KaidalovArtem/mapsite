@@ -37,7 +37,8 @@
         paceDetail: false,
         yearPaceGranularity: 'month',
         groupsGranularity: 'month',
-        groupsDetail: false
+        groupsDetail: false,
+        series: { net: true, gain: true, loss: true }
     };
     var GROUP_FALLBACK = 'Без группы';
     var DIRECTION_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#0f8b8d',
@@ -99,6 +100,8 @@
         'Днепр': '#33cccc'
     };
     var GROUPS_VISIBLE_MONTHS = 12;
+    // Индексы датасетов «Динамики»: линия всего, столбики продвижения и отхода.
+    var SERIES_INDEX = { net: 0, gain: 1, loss: 2 };
 
     function isEn() {
         return lang === 'en';
@@ -864,6 +867,7 @@
         afterDatasetsDraw: function (chart) {
             var opts = chart.options.plugins.currentLevel;
             if (!opts || !isFinite(opts.value)) return;
+            if (typeof chart.isDatasetVisible === 'function' && !chart.isDatasetVisible(0)) return;
             var area = chart.chartArea;
             var y = chart.scales.y.getPixelForValue(opts.value);
             if (!area || !isFinite(y) || y < area.top || y > area.bottom) return;
@@ -933,6 +937,7 @@
         afterDatasetsDraw: function (chart) {
             var opts = chart.options.plugins.detailLabels;
             if (!opts || !opts.enabled) return;
+            if (typeof chart.isDatasetVisible === 'function' && !chart.isDatasetVisible(0)) return;
             var meta = chart.getDatasetMeta(0);
             if (!meta || !meta.data) return;
             var values = chart.data.datasets[0].data;
@@ -1121,6 +1126,7 @@
             element.classList.add('hidden');
             return;
         }
+        var series = extra && extra.series ? extra.series : null;
         var totalClass = valueClass(period.net);
         var title = yearly
             ? period.month + (period.partial ? '*' : '')
@@ -1128,15 +1134,24 @@
         var months = yearly && period.count > 1
             ? '<div class="stats-chart-tooltip-row"><span>' + tr('Месяцев', 'Months') + '</span><b>' + period.count + '</b></div>'
             : '';
+        var totalHtml = !series || series.net !== false
+            ? '<div class="stats-chart-tooltip-total ' + totalClass + '">'
+                + '<span>' + tr('ВСЕГО', 'TOTAL') + '</span>'
+                + '<strong>' + signed(period.net) + ' ' + unitKm2() + '</strong>'
+                + '</div>'
+            : '';
+        var gainHtml = !series || series.gain !== false
+            ? '<div class="stats-chart-tooltip-row"><span>' + tr('Продвижение', 'Advance') + '</span>'
+                + '<b class="gain">+' + formatNumber(period.gain) + '</b></div>'
+            : '';
+        var lossHtml = !series || series.loss !== false
+            ? '<div class="stats-chart-tooltip-row"><span>' + tr('Отход', 'Withdrawal') + '</span>'
+                + '<b class="loss">−' + formatNumber(period.loss) + '</b></div>'
+            : '';
         element.innerHTML = '<div class="stats-chart-tooltip-title">' + escapeHtml(title) + '</div>'
-            + '<div class="stats-chart-tooltip-total ' + totalClass + '">'
-            + '<span>' + tr('ВСЕГО', 'TOTAL') + '</span>'
-            + '<strong>' + signed(period.net) + ' ' + unitKm2() + '</strong>'
-            + '</div>'
-            + '<div class="stats-chart-tooltip-row"><span>' + tr('Продвижение', 'Advance') + '</span>'
-            + '<b class="gain">+' + formatNumber(period.gain) + '</b></div>'
-            + '<div class="stats-chart-tooltip-row"><span>' + tr('Отход', 'Withdrawal') + '</span>'
-            + '<b class="loss">−' + formatNumber(period.loss) + '</b></div>'
+            + totalHtml
+            + gainHtml
+            + lossHtml
             + months
             + (function () {
                 if (!extra || !Array.isArray(extra.average)) return '';
@@ -1232,6 +1247,7 @@
                         type: 'line',
                         label: tr('Всего', 'Total'),
                         data: nets,
+                        hidden: !state.series.net,
                         fill: 'origin',
                         borderColor: MAIN_GAIN,
                         backgroundColor: function (context) {
@@ -1272,6 +1288,7 @@
                         type: 'bar',
                         label: tr('Продвижение', 'Advance'),
                         data: gains,
+                        hidden: !state.series.gain,
                         backgroundColor: gainColors,
                         borderRadius: 2,
                         maxBarThickness: yearly ? 56 : 24,
@@ -1281,6 +1298,7 @@
                         type: 'bar',
                         label: tr('Отход', 'Withdrawal'),
                         data: losses,
+                        hidden: !state.series.loss,
                         backgroundColor: lossColors,
                         borderRadius: 2,
                         maxBarThickness: yearly ? 56 : 24,
@@ -1301,7 +1319,7 @@
                     tooltip: {
                         enabled: false,
                         external: function (context) {
-                            renderMainTooltip(context, chartPeriods, yearly);
+                            renderMainTooltip(context, chartPeriods, yearly, { series: state.series });
                         }
                     }
                 },
@@ -1334,6 +1352,7 @@
                 }
             }
         });
+        updateSeriesControls();
     }
 
     function renderPaceChart(data, periods) {
@@ -3254,6 +3273,14 @@
         });
     }
 
+    function updateSeriesControls() {
+        document.querySelectorAll('#months [data-series]').forEach(function (button) {
+            var key = button.getAttribute('data-series');
+            var visible = state.series[key] !== false;
+            button.setAttribute('aria-pressed', visible ? 'true' : 'false');
+        });
+    }
+
     function updateAllGranularityControls() {
         updateGranularityControls('#months [data-granularity]', 'data-granularity', state.granularity);
         updateGranularityControls('#pace [data-pace-granularity]', 'data-pace-granularity', state.paceGranularity);
@@ -3378,6 +3405,19 @@
                 if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
             });
         }
+
+        document.querySelectorAll('#months [data-series]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var key = button.getAttribute('data-series');
+                if (!Object.prototype.hasOwnProperty.call(SERIES_INDEX, key)) return;
+                state.series[key] = !state.series[key];
+                updateSeriesControls();
+                if (charts.main && typeof charts.main.setDatasetVisibility === 'function') {
+                    charts.main.setDatasetVisibility(SERIES_INDEX[key], state.series[key]);
+                    charts.main.update();
+                }
+            });
+        });
 
         var rangeSelect = document.getElementById('stats-range-select');
         if (rangeSelect) {

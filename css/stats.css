@@ -562,6 +562,21 @@ code {
     align-items: center;
     gap: 6px;
     white-space: nowrap;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.stats-legend-item[aria-pressed="false"] {
+    opacity: 0.4;
+}
+
+.stats-legend-item:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
 }
 
 .stats-dot {

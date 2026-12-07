@@ -79,10 +79,19 @@
                         </div>
                         <p id="stats-chart-sub" class="stats-panel-sub" data-ru="Продвижение — выше нуля, отход — ниже нуля, линия — всего." data-en="Advance — above zero, withdrawal — below zero, line — total.">Продвижение — выше нуля, отход — ниже нуля, линия — всего.</p>
                     </div>
-                    <div class="stats-legend" aria-hidden="true">
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-gain"></span><span data-ru="продвижение" data-en="advance">продвижение</span></span>
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-loss"></span><span data-ru="отход" data-en="withdrawal">отход</span></span>
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-net"></span><span data-ru="всего" data-en="total">всего</span></span>
+                    <div class="stats-legend" role="group" aria-label="Серии графика" data-aria-ru="Серии графика" data-aria-en="Chart series">
+                        <button type="button" class="stats-legend-item" data-series="gain" aria-pressed="true">
+                            <span class="stats-dot stats-dot-gain"></span>
+                            <span data-ru="продвижение" data-en="advance">продвижение</span>
+                        </button>
+                        <button type="button" class="stats-legend-item" data-series="loss" aria-pressed="true">
+                            <span class="stats-dot stats-dot-loss"></span>
+                            <span data-ru="отход" data-en="withdrawal">отход</span>
+                        </button>
+                        <button type="button" class="stats-legend-item" data-series="net" aria-pressed="true">
+                            <span class="stats-dot stats-dot-net"></span>
+                            <span data-ru="всего" data-en="total">всего</span>
+                        </button>
                     </div>
                 </div>
                 <div class="stats-chart-wrap">
