@@ -3287,7 +3287,12 @@
         var saved = null;
         if (wide) frame.classList.add('stats-png-wide');
         frame.classList.add('stats-png-export');
+        var signature = document.createElement('div');
+        signature.className = 'stats-png-signature';
+        signature.textContent = 'Creamy caprice';
+        frame.appendChild(signature);
         function cleanup() {
+            if (signature && signature.parentNode) signature.parentNode.removeChild(signature);
             if (saved) {
                 frame.style.width = saved.frame;
                 if (inner) inner.style.width = saved.inner;
@@ -3310,7 +3315,7 @@
                 lib.domToPng(frame, {
                     backgroundColor: '#ffffff',
                     scale: 2,
-                    font: false,
+                    font: true,
                     filter: pngFilter,
                     onCloneNode: function (node) {
                         if (node.tagName === 'H2' || node.tagName === 'H3') node.style.whiteSpace = 'nowrap';

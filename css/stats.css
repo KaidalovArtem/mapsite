@@ -789,6 +789,29 @@ code {
     overflow: visible;
 }
 
+.stats-png-export {
+    position: relative;
+}
+
+/* Подпись снизу не должна наезжать на подписи месяцев широкого графика. */
+.stats-png-export .stats-chart-scroll {
+    padding-bottom: 24px;
+}
+
+.stats-png-signature {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    font-family: var(--font-logo);
+    font-size: 1rem;
+    line-height: 1;
+    letter-spacing: 1px;
+    color: var(--brand);
+    opacity: 0.8;
+    pointer-events: none;
+    z-index: 10;
+}
+
 .stats-table tbody tr.is-total td {
     font-weight: 700;
     background: var(--gray-50);
