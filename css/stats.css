@@ -499,7 +499,7 @@ code {
     line-height: 1.75;
 }
 
-.stats-chart-tooltip-row b { font-weight: 600; }
+.stats-chart-tooltip-row b { font-weight: 600; white-space: nowrap; }
 .stats-chart-tooltip-row b.gain { color: #ffb3aa; }
 .stats-chart-tooltip-row b.loss { color: #9ec5f5; }
 
