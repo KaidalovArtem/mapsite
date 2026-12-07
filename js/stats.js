@@ -3152,29 +3152,39 @@
         document.body.removeChild(link);
     }
 
-    function savePngCanvas(source, name, padding) {
-        padding = padding || 0;
-        var out = document.createElement('canvas');
-        out.width = source.width + padding * 2;
-        out.height = source.height + padding * 2;
-        var ctx = out.getContext('2d');
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, out.width, out.height);
-        ctx.drawImage(source, padding, padding);
-        savePngDataUrl(out.toDataURL('image/png'), name);
+    var PNG_MARGIN = 48;
+
+    function pngBrandColor() {
+        var value = getComputedStyle(document.documentElement).getPropertyValue('--brand');
+        return (value || '').trim() || '#f51f0f';
     }
 
-    function savePngDataUrlPadded(dataUrl, name, padding) {
+    function savePngWithSignature(dataUrl, name) {
         var image = new Image();
         image.onload = function () {
-            var out = document.createElement('canvas');
-            out.width = image.width + padding * 2;
-            out.height = image.height + padding * 2;
-            var ctx = out.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0, 0, out.width, out.height);
-            ctx.drawImage(image, padding, padding);
-            savePngDataUrl(out.toDataURL('image/png'), name);
+            function draw() {
+                var out = document.createElement('canvas');
+                out.width = image.width + PNG_MARGIN * 2;
+                out.height = image.height + PNG_MARGIN * 2;
+                var ctx = out.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, out.width, out.height);
+                ctx.drawImage(image, PNG_MARGIN, PNG_MARGIN);
+                ctx.save();
+                ctx.globalAlpha = 0.8;
+                ctx.fillStyle = pngBrandColor();
+                ctx.font = '32px Wallpoet, monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Creamy caprice', out.width - PNG_MARGIN, out.height - PNG_MARGIN / 2);
+                ctx.restore();
+                savePngDataUrl(out.toDataURL('image/png'), name);
+            }
+            if (document.fonts && document.fonts.load) {
+                document.fonts.load('32px Wallpoet').then(draw, draw);
+            } else {
+                draw();
+            }
         };
         image.onerror = function () { savePngDataUrl(dataUrl, name); };
         image.src = dataUrl;
@@ -3195,7 +3205,6 @@
         var frame = selector ? document.querySelector(selector) : null;
         if (!frame) return;
         var name = button.getAttribute('data-file') || 'territory';
-        var pngPadding = frame.id === 'pace-chart-block' || frame.id === 'year-pace-block' ? 32 : 0;
         var scroll = frame.querySelector('.stats-chart-scroll');
         var inner = scroll ? scroll.querySelector('.stats-chart-scroll-inner') : null;
         var canvas = scroll ? scroll.querySelector('canvas') : null;
@@ -3205,12 +3214,7 @@
         var saved = null;
         if (wide) frame.classList.add('stats-png-wide');
         frame.classList.add('stats-png-export');
-        var signature = document.createElement('div');
-        signature.className = 'stats-png-signature';
-        signature.textContent = 'Creamy caprice';
-        frame.appendChild(signature);
         function cleanup() {
-            if (signature && signature.parentNode) signature.parentNode.removeChild(signature);
             if (saved) {
                 frame.style.width = saved.frame;
                 if (inner) inner.style.width = saved.inner;
@@ -3225,7 +3229,7 @@
         }
         function fallback() {
             var canvasFallback = frame.querySelector('canvas');
-            if (canvasFallback) savePngCanvas(canvasFallback, name, pngPadding);
+            if (canvasFallback) savePngWithSignature(canvasFallback.toDataURL('image/png'), name);
         }
         function exportNow() {
             var lib = window.modernScreenshot;
@@ -3239,8 +3243,7 @@
                         if (node.tagName === 'H2' || node.tagName === 'H3') node.style.whiteSpace = 'nowrap';
                     }
                 }).then(function (dataUrl) {
-                    if (pngPadding) savePngDataUrlPadded(dataUrl, name, pngPadding);
-                    else savePngDataUrl(dataUrl, name);
+                    savePngWithSignature(dataUrl, name);
                 }).catch(function (error) {
                     console.error('Не удалось сохранить PNG:', error);
                     fallback();
