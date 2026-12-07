@@ -798,6 +798,17 @@ code {
     padding-bottom: 24px;
 }
 
+/* modern-screenshot читает только same-origin CSS: правило из Google Fonts
+   для него невидимо, и подпись в PNG падала в monospace. Дублируем Wallpoet
+   своим @font-face, чтобы библиотека встроила шрифт в экспорт. */
+@font-face {
+    font-family: 'Wallpoet';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('https://fonts.gstatic.com/s/wallpoet/v21/f0X10em2_8RnXVVdUObp58Q.woff2') format('woff2');
+}
+
 .stats-png-signature {
     position: absolute;
     right: 12px;
