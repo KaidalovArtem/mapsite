@@ -458,4 +458,31 @@ test('clipBound: округляет вверх до 50 и ограничивае
     assert.equal(StatsSeries.clipBound([-941.11, 454.23, 301]), 300);
 });
 
+test('layoutClippedLabels: три подписи на одном краю расходятся по строкам', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 100, width: 20, positive: true },
+        { x: 111, width: 20, positive: true },
+        { x: 122, width: 20, positive: true }
+    ]);
+    assert.deepEqual(rows, [0, 1, 2]);
+});
+
+test('layoutClippedLabels: третья подпись возвращается в свободную строку', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 0, width: 20.4, positive: true },
+        { x: 11.31, width: 20.4, positive: true },
+        { x: 22.62, width: 20.4, positive: true }
+    ]);
+    assert.deepEqual(rows, [0, 1, 0]);
+});
+
+test('layoutClippedLabels: далёкие и разносторонние подписи остаются в строке 0', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 0, width: 20, positive: true },
+        { x: 100, width: 20, positive: true },
+        { x: 0, width: 20, positive: false }
+    ]);
+    assert.deepEqual(rows, [0, 0, 0]);
+});
+
 console.log('\nВсе проверки пройдены.');

@@ -157,9 +157,38 @@
         return Math.min(limit, Math.max(50, Math.ceil(maxAbs / 50) * 50));
     }
 
+    /**
+     * Строки для подписей у края: подписи одного края, чьи X перекрываются,
+     * получают разные строки. Возвращает номер строки для каждого элемента.
+     */
+    function layoutClippedLabels(items) {
+        var list = Array.isArray(items) ? items : [];
+        var rows = [];
+        list.forEach(function (item, index) {
+            var row = 0;
+            var taken = true;
+            while (taken) {
+                taken = false;
+                for (var j = 0; j < index; j++) {
+                    var other = list[j];
+                    if (!other || rows[j] !== row || Boolean(other.positive) !== Boolean(item.positive)) continue;
+                    var half = (Number(other.width) || 0) / 2 + (Number(item.width) || 0) / 2 + 2;
+                    if (Math.abs((Number(other.x) || 0) - (Number(item.x) || 0)) <= half) {
+                        taken = true;
+                        row += 1;
+                        break;
+                    }
+                }
+            }
+            rows.push(row);
+        });
+        return rows;
+    }
+
     return {
         averageRateSeries: averageRateSeries,
         groupSeries: groupSeries,
-        clipBound: clipBound
+        clipBound: clipBound,
+        layoutClippedLabels: layoutClippedLabels
     };
 });

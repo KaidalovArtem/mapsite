@@ -1028,12 +1028,12 @@
             var min = scale.min;
             var max = scale.max;
             var ctx = chart.ctx;
-            var labels = [];
             ctx.save();
             ctx.font = 'bold 9px Roboto, Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.lineWidth = 3;
             ctx.strokeStyle = '#ffffff';
+            var items = [];
             chart.data.datasets.forEach(function (dataset, datasetIndex) {
                 var meta = chart.getDatasetMeta(datasetIndex);
                 if (!meta || meta.hidden || !meta.data) return;
@@ -1043,27 +1043,32 @@
                     var element = meta.data[i];
                     if (!element || element.skip) continue;
                     var positive = value > max;
-                    var edge = positive ? area.top : area.bottom;
                     var width = Math.max(2, element.width || 8);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(element.x - width / 2, positive ? edge : edge - 2, width, 2);
                     var text = signed(value);
                     var boxWidth = ctx.measureText(text).width;
-                    var labelY = positive ? edge + 3 : edge - 3;
-                    labels.forEach(function (other) {
-                        if (other.positive !== positive) return;
-                        if (Math.abs(other.x - element.x) <= (other.width + boxWidth) / 2 + 2) {
-                            labelY += positive ? 11 : -11;
-                        }
-                    });
-                    labels.push({ x: element.x, positive: positive, width: boxWidth });
-                    ctx.textBaseline = positive ? 'top' : 'bottom';
                     var fill = dataset.backgroundColor;
                     if (Array.isArray(fill)) fill = fill[0];
-                    ctx.fillStyle = fill || '#495057';
-                    ctx.strokeText(text, element.x, labelY);
-                    ctx.fillText(text, element.x, labelY);
+                    items.push({
+                        x: element.x,
+                        width: boxWidth,
+                        barWidth: width,
+                        positive: positive,
+                        text: text,
+                        color: fill || '#495057'
+                    });
                 }
+            });
+            var rows = StatsSeries.layoutClippedLabels(items);
+            items.forEach(function (item, index) {
+                var edge = item.positive ? area.top : area.bottom;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(item.x - item.barWidth / 2, item.positive ? edge : edge - 2, item.barWidth, 2);
+                var row = rows[index] || 0;
+                var labelY = (item.positive ? edge + 3 : edge - 3) + (item.positive ? row * 11 : -row * 11);
+                ctx.textBaseline = item.positive ? 'top' : 'bottom';
+                ctx.fillStyle = item.color;
+                ctx.strokeText(item.text, item.x, labelY);
+                ctx.fillText(item.text, item.x, labelY);
             });
             ctx.restore();
         }
