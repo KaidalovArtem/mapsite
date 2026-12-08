@@ -3439,6 +3439,25 @@
         });
     }
 
+    function syncStickyOffsets() {
+        var header = document.querySelector('.stats-header');
+        var toolbar = document.getElementById('stats-toolbar');
+        var root = document.documentElement;
+        if (header) root.style.setProperty('--stats-header-height', header.offsetHeight + 'px');
+        if (toolbar) root.style.setProperty('--stats-toolbar-height', toolbar.offsetHeight + 'px');
+    }
+
+    function watchStickyOffsets() {
+        syncStickyOffsets();
+        window.addEventListener('resize', syncStickyOffsets);
+        if (!window.ResizeObserver) return;
+        var observer = new ResizeObserver(syncStickyOffsets);
+        var header = document.querySelector('.stats-header');
+        var toolbar = document.getElementById('stats-toolbar');
+        if (header) observer.observe(header);
+        if (toolbar) observer.observe(toolbar);
+    }
+
     function bindEvents() {
         document.querySelectorAll('#months [data-granularity]').forEach(function (button) {
             button.addEventListener('click', function () {
@@ -3687,6 +3706,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         initLanguage();
         bindEvents();
+        watchStickyOffsets();
         if (typeof Chart !== 'undefined' && window.ChartAxis) {
             Chart.register(window.ChartAxis.anchorLastTick);
             if (Chart.defaults.layout && Chart.defaults.layout.padding) {
