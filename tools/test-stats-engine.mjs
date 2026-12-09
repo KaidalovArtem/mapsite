@@ -166,7 +166,7 @@ test('KML направлений: Славянское разделено на �
     const slavyansk = directions.find(direction => direction.id === 'slavyansk');
     const krasnolimansk = directions.find(direction => direction.id === 'krasnolimansk');
     assert.equal(slavyansk.name, 'Славянское');
-    assert.equal(slavyansk.group, 'Запад');
+    assert.equal(slavyansk.group, 'Юг');
     assert.equal(krasnolimansk.name, 'Краснолиманское');
     assert.equal(krasnolimansk.group, 'Запад');
     assert.ok(StatsEngine.pointInRing([37.6056, 48.8531], slavyansk.polygon), 'Славянск должен быть в Славянском');

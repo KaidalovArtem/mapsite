@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T10:06:59.692Z",
-  "generator": "post_helper",
+  "generatedAt": "2026-12-09T12:31:06.820Z",
+  "generator": "tools/build-stats.mjs",
   "source": {
     "dataset": "ControlZones",
     "plusSide": "RU",
@@ -35,13 +35,13 @@
     },
     "regions": {
       "version": "1",
-      "note": "Доля контроля — от площади суши (акватория вычтена), изменения — пересечение месячных дельт с контуром.",
+      "note": "Границы областей: замкнутые контуры; доля контроля — от площади суши (акватория вычтена), изменения — пересечение дельт с областью.",
       "method": "intersection",
       "waterExcluded": true,
       "count": 8
     }
   },
-  "snapshotCount": 40,
+  "snapshotCount": 179,
   "firstSnapshot": "2023-10-06",
   "lastSnapshot": "2026-12-03",
   "periods": [
@@ -9371,7 +9371,7 @@
     {
       "id": "slavyansk",
       "name": "Славянское",
-      "group": "Запад",
+      "group": "Юг",
       "periods": [
         {
           "month": "2023-10",
@@ -12766,7 +12766,7 @@
     {
       "id": "herson",
       "name": "Херсонское",
-      "group": "Юг",
+      "group": "Днепр",
       "periods": [
         {
           "month": "2023-10",
