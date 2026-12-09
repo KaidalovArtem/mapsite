@@ -807,6 +807,11 @@ code {
     color: var(--text-secondary);
 }
 
+.stats-group-name {
+    cursor: help;
+    border-bottom: 1px dotted var(--gray-400);
+}
+
 .stats-note {
     margin: 12px 0 0;
     font-size: var(--font-size-xs);

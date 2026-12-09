@@ -2050,12 +2050,14 @@
     function renderGroupTable(data, periods, model) {
         var rows = model.order.map(function (name) {
             var totals = model.totals[name];
-            var count = 0;
+            var members = [];
             (data.directions || []).forEach(function (direction) {
-                if (directionGroup(direction) === name) count += 1;
+                if (directionGroup(direction) === name) members.push(directionDisplayName(direction));
             });
+            var count = members.length;
+            var membersTitle = tr('Направления: ', 'Directions: ') + members.join(', ');
             return '<tr>'
-                + '<td>' + escapeHtml(groupDisplayName(name)) + ' <span class="muted">(' + count + ')</span></td>'
+                + '<td><span class="stats-group-name" title="' + escapeHtml(membersTitle) + '">' + escapeHtml(groupDisplayName(name)) + '</span> <span class="muted">(' + count + ')</span></td>'
                 + '<td class="num gain">' + (totals.gain > 0 ? '+' + formatNumber(totals.gain) : '0') + '</td>'
                 + '<td class="num loss">' + (totals.loss > 0 ? '−' + formatNumber(totals.loss) : '0') + '</td>'
                 + '<td class="num ' + (totals.net > 0 ? 'net-pos' : totals.net < 0 ? 'net-neg' : 'muted') + '">' + signed(totals.net) + '</td>'
