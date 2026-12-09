@@ -185,10 +185,41 @@
         return rows;
     }
 
+    /**
+     * Y-координаты подписей значений: подписи, чьи X перекрываются,
+     * разводятся по строкам — положительные вверх, отрицательные вниз.
+     * Каждый item: { x, width, y, positive }; результат — копии с labelY.
+     */
+    function layoutBarLabels(items, lineHeight) {
+        var gap = Number(lineHeight) > 0 ? Number(lineHeight) : 10;
+        var list = Array.isArray(items) ? items : [];
+        var placed = [];
+        return list.map(function (item) {
+            var width = Math.max(0, Number(item.width) || 0);
+            var x = Number(item.x) || 0;
+            var y = Number(item.y) || 0;
+            var step = item.positive ? -gap : gap;
+            var guard = 0;
+            while (guard < 40 && placed.some(function (other) {
+                return Math.abs(other.x - x) < (other.width + width) / 2
+                    && Math.abs(other.y - y) < gap;
+            })) {
+                y += step;
+                guard += 1;
+            }
+            placed.push({ x: x, width: width, y: y });
+            var copy = {};
+            Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+            copy.labelY = y;
+            return copy;
+        });
+    }
+
     return {
         averageRateSeries: averageRateSeries,
         groupSeries: groupSeries,
         clipBound: clipBound,
-        layoutClippedLabels: layoutClippedLabels
+        layoutClippedLabels: layoutClippedLabels,
+        layoutBarLabels: layoutBarLabels
     };
 });

@@ -485,4 +485,30 @@ test('layoutClippedLabels: далёкие и разносторонние под
     assert.deepEqual(rows, [0, 0, 0]);
 });
 
+test('layoutBarLabels: подписи одного месяца не пересекаются', () => {
+    const items = [
+        { x: 10, width: 24, y: 100, positive: true },
+        { x: 14, width: 24, y: 100, positive: true },
+        { x: 18, width: 24, y: 100, positive: true }
+    ];
+    const out = StatsSeries.layoutBarLabels(items, 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 90, 80]);
+});
+
+test('layoutBarLabels: разные X не конфликтуют', () => {
+    const out = StatsSeries.layoutBarLabels([
+        { x: 10, width: 20, y: 100, positive: true },
+        { x: 120, width: 20, y: 100, positive: true }
+    ], 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 100]);
+});
+
+test('layoutBarLabels: отрицательные разводятся вниз', () => {
+    const out = StatsSeries.layoutBarLabels([
+        { x: 10, width: 24, y: 100, positive: false },
+        { x: 14, width: 24, y: 100, positive: false }
+    ], 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 110]);
+});
+
 console.log('\nВсе проверки пройдены.');
