@@ -2274,12 +2274,12 @@
         var wrap = canvas.closest('.stats-chart-wrap');
         var fallback = document.getElementById('groups-pie-fallback');
         var note = document.getElementById('groups-pie-note');
-        // Круг показывает только продвижение (gain): у него нет отрицательных
-        // значений, поэтому и примечание про минусы не нужно.
+        // Круг показывает положительное нетто; группы с нетто ≤ 0
+        // в круг не попадают, минусы отдельно не подписываем.
         var groups = model.order.map(function (name) {
-            var totals = model.totals[name] || { gain: 0 };
-            var gain = Number(totals.gain) || 0;
-            return { name: name, value: gain > 0 ? gain : 0 };
+            var totals = model.totals[name] || { net: 0 };
+            var net = Number(totals.net) || 0;
+            return { name: name, value: net > 0 ? net : 0 };
         });
         var included = groups.filter(function (group) { return group.value > 0; });
         var total = included.reduce(function (sum, group) { return sum + group.value; }, 0);
