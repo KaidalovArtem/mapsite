@@ -351,7 +351,7 @@ code {
 }
 
 .stats-png-export #groups-chart-title,
-.stats-png-export #groups-pie-block .stats-panel-title-row h3 {
+#groups-pie-block.stats-png-export .stats-panel-title-row h3 {
     white-space: nowrap;
 }
 
