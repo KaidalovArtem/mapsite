@@ -37,7 +37,6 @@
         paceDetail: false,
         yearPaceGranularity: 'month',
         groupsGranularity: 'month',
-        groupsDetail: false,
         series: { net: true, gain: true, loss: true }
     };
     var GROUP_FALLBACK = 'Без группы';
@@ -980,14 +979,17 @@
                 ? chart.data.datasets.map(function (_, index) { return index; })
                 : (opts.datasets || [0]);
             var compact = area.width < 520;
+            var fontSize = Number(opts.fontSize) || (compact ? 8 : 9);
+            var lineHeight = Number(opts.lineHeight) || (fontSize + 1);
             var ctx = chart.ctx;
+            var scale = chart.scales.y;
+            var items = [];
             ctx.save();
-            ctx.font = (compact ? '8px' : '9px') + ' Roboto, Arial, sans-serif';
+            ctx.font = fontSize + 'px Roboto, Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.lineWidth = 3;
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-            ctx.fillStyle = 'rgba(31, 35, 40, 0.82)';
             indexes.forEach(function (index) {
                 var dataset = chart.data.datasets[index];
                 var meta = chart.getDatasetMeta(index);
@@ -999,19 +1001,58 @@
                     var value = Number(raw);
                     if (!element || element.skip || !isFinite(value)) continue;
                     if (opts.minWidth && element.width < opts.minWidth) continue;
-                    var y = chart.scales.y.getPixelForValue(value);
+                    if (opts.skipClipped && scale && isFinite(scale.min) && isFinite(scale.max)
+                        && (value < scale.min || value > scale.max)) continue;
+                    var y = scale.getPixelForValue(value);
                     if (!isFinite(y)) continue;
-                    var labelY = value >= 0 ? y - 6 : y + 12;
-                    if (labelY < area.top + 8) labelY = y + 14;
-                    if (labelY > area.bottom - 8) labelY = y - 8;
+                    var positive = value >= 0;
                     var text = opts.format === 'signed' ? signed(value) : formatRate(value);
-                    ctx.fillStyle = (opts.highlightIndex != null && i === opts.highlightIndex && opts.highlightColor)
-                        ? opts.highlightColor
-                        : 'rgba(31, 35, 40, 0.82)';
-                    ctx.strokeText(text, element.x, labelY);
-                    ctx.fillText(text, element.x, labelY);
+                    var color = 'rgba(31, 35, 40, 0.82)';
+                    if (opts.highlightIndex != null && i === opts.highlightIndex && opts.highlightColor) {
+                        color = opts.highlightColor;
+                    } else if (opts.colorByDataset) {
+                        color = dataset.backgroundColor || color;
+                    }
+                    if (!opts.stack) {
+                        var labelY = positive ? y - 6 : y + 12;
+                        if (labelY < area.top + 8) labelY = y + 14;
+                        if (labelY > area.bottom - 8) labelY = y - 8;
+                        ctx.fillStyle = color;
+                        ctx.strokeText(text, element.x, labelY);
+                        ctx.fillText(text, element.x, labelY);
+                        continue;
+                    }
+                    items.push({
+                        dataIndex: i,
+                        x: element.x,
+                        width: ctx.measureText(text).width + 2,
+                        y: positive ? y - 6 : y + 12,
+                        positive: positive,
+                        text: text,
+                        color: color
+                    });
                 }
             });
+            if (opts.stack && items.length) {
+                var byMonth = {};
+                items.forEach(function (item) {
+                    if (!byMonth[item.dataIndex]) byMonth[item.dataIndex] = [];
+                    byMonth[item.dataIndex].push(item);
+                });
+                Object.keys(byMonth).forEach(function (key) {
+                    var laid = window.StatsSeries && window.StatsSeries.layoutBarLabels
+                        ? window.StatsSeries.layoutBarLabels(byMonth[key], lineHeight)
+                        : byMonth[key];
+                    laid.forEach(function (item) {
+                        var labelY = item.labelY != null ? item.labelY : item.y;
+                        if (labelY < area.top + 8) labelY = area.top + 8;
+                        if (labelY > area.bottom - 8) labelY = area.bottom - 8;
+                        ctx.fillStyle = item.color;
+                        ctx.strokeText(item.text, item.x, labelY);
+                        ctx.fillText(item.text, item.x, labelY);
+                    });
+                });
+            }
             ctx.restore();
         }
     };
@@ -2071,10 +2112,6 @@
         chartAvailable(wrap, fallback);
 
         var yearly = state.groupsGranularity === 'year';
-        // Подписи по 6 столбикам читаются только в годовом режиме:
-        // в месячном на кадр приходится ~72 тонких столбика.
-        var detailButton = document.getElementById('stats-groups-detail');
-        if (detailButton) detailButton.classList.toggle('hidden', !yearly);
         var labels = model.labels.map(function (label, index) {
             return (yearly ? label : shortMonth(label)) + (model.partial[index] ? '*' : '');
         });
@@ -2085,6 +2122,8 @@
                 backgroundColor: GROUPING_COLORS[name] || '#6c757d',
                 borderRadius: 2,
                 maxBarThickness: yearly ? 56 : 16,
+                categoryPercentage: yearly ? 0.8 : 0.533,
+                barPercentage: 0.9,
                 order: 1
             };
         });
@@ -2142,10 +2181,15 @@
                         }
                     },
                     barValues: {
-                        enabled: state.groupsDetail && yearly,
+                        enabled: true,
                         datasets: 'all',
-                        minWidth: 16,
-                        format: 'signed'
+                        minWidth: 6,
+                        format: 'signed',
+                        stack: true,
+                        colorByDataset: true,
+                        fontSize: 8,
+                        lineHeight: 10,
+                        skipClipped: true
                     },
                     clippedBars: { enabled: !yearly },
                     yearSeparators: { periods: yearly ? [] : periods }
@@ -2195,6 +2239,38 @@
         scrollGroupsToEnd();
     }
 
+    var pieValuesPlugin = {
+        id: 'pieValues',
+        afterDatasetsDraw: function (chart) {
+            if (!chart.config || chart.config.type !== 'pie') return;
+            var data = chart.data;
+            if (!data || !data.datasets || !data.datasets.length) return;
+            var values = (data.datasets[0].data || []).map(function (value) { return Number(value) || 0; });
+            var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+            if (!(total > 0)) return;
+            var meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.font = 'bold 12px Roboto, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            ctx.fillStyle = '#1f2328';
+            meta.data.forEach(function (arc, index) {
+                var share = values[index] / total * 100;
+                if (share < 1) return;
+                var point = arc.tooltipPosition ? arc.tooltipPosition() : null;
+                if (!point) return;
+                var text = formatNumber(share) + ' %';
+                ctx.strokeText(text, point.x, point.y);
+                ctx.fillText(text, point.x, point.y);
+            });
+            ctx.restore();
+        }
+    };
+
     function renderGroupPie(model, periods) {
         var block = document.getElementById('groups-pie-block');
         var canvas = document.getElementById('groups-pie-chart');
@@ -2226,6 +2302,7 @@
         destroyChart('groupsPie');
         charts.groupsPie = new Chart(canvas.getContext('2d'), {
             type: 'pie',
+            plugins: [pieValuesPlugin],
             data: {
                 labels: model.order.map(function (name) { return groupDisplayName(name); }),
                 datasets: [{
@@ -2255,7 +2332,7 @@
                                 return data.labels.map(function (label, index) {
                                     var value = Number(data.datasets[0].data[index]) || 0;
                                     return {
-                                        text: label + ' — ' + signed(value) + ' ' + unitKm2() + ' (' + formatNumber(share(value)) + ' %)',
+                                        text: '',
                                         fillStyle: colors[index],
                                         strokeStyle: colors[index],
                                         lineWidth: 0,
@@ -2304,12 +2381,6 @@
         renderGroupChart(periods, model);
         renderGroupTable(data, periods, model);
         renderGroupPie(model, periods);
-        var chartTitle = document.getElementById('groups-chart-title');
-        if (chartTitle) {
-            chartTitle.textContent = state.groupsGranularity === 'year'
-                ? tr('Нетто по годам, км²', 'Net by years, km²')
-                : tr('Нетто по месяцам, км²', 'Net by months, km²');
-        }
         var sub = document.getElementById('stats-groups-sub');
         if (sub) {
             sub.textContent = tr('Нетто по группировкам · ', 'Net by groupings · ')
@@ -3249,15 +3320,15 @@
                 ctx.save();
                 ctx.globalAlpha = 0.8;
                 ctx.fillStyle = pngBrandColor();
-                ctx.font = '32px Wallpoet, monospace';
+                ctx.font = '28px Roboto, Arial, sans-serif';
                 ctx.textAlign = 'right';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('Creamy caprice', out.width - PNG_MARGIN, out.height - PNG_MARGIN / 2);
+                ctx.fillText('t.me/creamy_caprice', out.width - PNG_MARGIN, out.height - PNG_MARGIN / 2);
                 ctx.restore();
                 savePngDataUrl(out.toDataURL('image/png'), name);
             }
             if (document.fonts && document.fonts.load) {
-                document.fonts.load('32px Wallpoet').then(draw, draw);
+                document.fonts.load('28px Roboto').then(draw, draw);
             } else {
                 draw();
             }
@@ -3498,16 +3569,6 @@
                 if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
             });
         });
-
-        var groupsDetailButton = document.getElementById('stats-groups-detail');
-        if (groupsDetailButton) {
-            groupsDetailButton.addEventListener('click', function () {
-                state.groupsDetail = !state.groupsDetail;
-                groupsDetailButton.classList.toggle('is-active', state.groupsDetail);
-                groupsDetailButton.setAttribute('aria-pressed', state.groupsDetail ? 'true' : 'false');
-                if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
-            });
-        }
 
         document.querySelectorAll('#months [data-series]').forEach(function (button) {
             button.addEventListener('click', function () {

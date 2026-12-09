@@ -535,18 +535,25 @@ code {
 }
 
 .stats-chart-scroll-inner {
-    height: 420px;
+    height: 630px;
     min-width: 100%;
 }
 
 .stats-chart-wrap--groups {
-    height: 420px;
+    height: 630px;
+    max-height: none;
     overflow: visible;
 }
 
 .stats-chart-wrap--pie {
     height: 420px;
     margin-top: 8px;
+}
+
+.stats-chart-sub {
+    margin: -2px 0 8px;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
 }
 
 .stats-legend {
@@ -1098,6 +1105,11 @@ code {
     .stats-chart-wrap {
         height: 440px;
         max-height: 80vh;
+    }
+
+    .stats-chart-wrap--groups {
+        height: 630px;
+        max-height: none;
     }
 
     .stats-table {

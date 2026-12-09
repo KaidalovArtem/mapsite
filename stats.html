@@ -350,18 +350,16 @@
                 <div class="stats-fold-body">
                 <div id="groups-bars-block">
                     <div class="stats-panel-title-row">
-                        <h3 id="groups-chart-title" data-ru="Нетто по месяцам, км²" data-en="Net by months, km²">Нетто по месяцам, км²</h3>
+                        <h3 id="groups-chart-title" data-ru="Наступление группировок ВС РФ" data-en="Advance of Russian Armed Forces groupings">Наступление группировок ВС РФ</h3>
                         <div class="stats-granularity" role="group" aria-label="Дискретность графика группировок" data-aria-ru="Дискретность графика группировок" data-aria-en="Groupings chart granularity">
                             <button type="button" data-groups-granularity="month" class="is-active" aria-pressed="true" data-ru="Месяцы" data-en="Months">Месяцы</button>
                             <button type="button" data-groups-granularity="year" aria-pressed="false" data-ru="Годы" data-en="Years">Годы</button>
                         </div>
-                        <button type="button" id="stats-groups-detail" class="stats-icon-btn" title="Детальный вид: подписи по столбикам" aria-label="Показать подписи по столбикам" data-title-ru="Детальный вид: подписи по столбикам" data-title-en="Detailed view: labels on bars" data-aria-ru="Показать подписи по столбикам" data-aria-en="Show labels on bars" aria-pressed="false">
-                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-                        </button>
                         <button type="button" class="stats-icon-btn stats-png-btn" data-shot="#groups-bars-block" data-file="territory-groupings" title="Скачать PNG" aria-label="Скачать график в PNG" data-title-ru="Скачать PNG" data-title-en="Download PNG" data-aria-ru="Скачать график в PNG" data-aria-en="Download chart as PNG">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>
                     </div>
+                    <p id="groups-chart-sub" class="stats-chart-sub" data-ru="Прогресс в зонах ответственности группировок" data-en="Progress in groupings' areas of responsibility">Прогресс в зонах ответственности группировок</p>
                     <div id="groups-chart-scroll" class="stats-chart-scroll">
                         <div id="groups-chart-inner" class="stats-chart-scroll-inner">
                             <div class="stats-chart-wrap stats-chart-wrap--groups">
@@ -374,11 +372,12 @@
                 </div>
                 <div id="groups-pie-block" class="stats-direction-detail hidden">
                     <div class="stats-panel-title-row">
-                        <h3 data-ru="Продвижение за период, км²" data-en="Advance for the period, km²">Продвижение за период, км²</h3>
+                        <h3 data-ru="Вклад в продвижение группировок ВС РФ" data-en="Contribution to the advance of Russian Armed Forces groupings">Вклад в продвижение группировок ВС РФ</h3>
                         <button type="button" class="stats-icon-btn stats-png-btn" data-shot="#groups-pie-block" data-file="territory-groupings-pie" title="Скачать PNG" aria-label="Скачать график в PNG" data-title-ru="Скачать PNG" data-title-en="Download PNG" data-aria-ru="Скачать график в PNG" data-aria-en="Download chart as PNG">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>
                     </div>
+                    <p class="stats-chart-sub" data-ru="Доля территорий занятых в зонах ответственности группировок войск" data-en="Share of territories occupied in groupings' areas of responsibility">Доля территорий занятых в зонах ответственности группировок войск</p>
                     <div class="stats-chart-wrap stats-chart-wrap--pie">
                         <canvas id="groups-pie-chart" aria-label="Круговая диаграмма продвижения по группировкам" data-aria-ru="Круговая диаграмма продвижения по группировкам" data-aria-en="Advance by groupings pie chart" role="img"></canvas>
                     </div>
