@@ -2280,17 +2280,14 @@
         var wrap = canvas.closest('.stats-chart-wrap');
         var fallback = document.getElementById('groups-pie-fallback');
         var note = document.getElementById('groups-pie-note');
-        // Круг показывает нетто. Отрицательный сектор нарисовать нельзя,
-        // поэтому, как в Google Sheets, в круг идут только группы с
-        // положительным нетто и доли нормируются на их сумму; остальные
-        // перечисляются в примечании.
+        // Круг показывает только продвижение (gain): у него нет отрицательных
+        // значений, поэтому и примечание про минусы не нужно.
         var groups = model.order.map(function (name) {
-            var totals = model.totals[name] || { net: 0 };
-            var net = Number(totals.net) || 0;
-            return { name: name, net: net, value: net > 0 ? net : 0 };
+            var totals = model.totals[name] || { gain: 0 };
+            var gain = Number(totals.gain) || 0;
+            return { name: name, value: gain > 0 ? gain : 0 };
         });
         var included = groups.filter(function (group) { return group.value > 0; });
-        var excluded = groups.filter(function (group) { return group.net <= 0; });
         var total = included.reduce(function (sum, group) { return sum + group.value; }, 0);
         if (!(total > 0)) {
             destroyChart('groupsPie');
@@ -2373,12 +2370,6 @@
         if (note) {
             var noteText = tr('Всего: ', 'Total: ') + '+' + formatNumber(total) + ' ' + unitKm2()
                 + ' · ' + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
-            if (excluded.length) {
-                noteText += tr(' · Нетто ≤ 0: ', ' · Net ≤ 0: ')
-                    + excluded.map(function (group) {
-                        return groupDisplayName(group.name) + ' ' + signed(group.net);
-                    }).join(', ');
-            }
             note.textContent = noteText;
         }
     }
