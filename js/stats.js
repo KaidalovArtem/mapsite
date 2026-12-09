@@ -2330,9 +2330,8 @@
                             generateLabels: function (chart) {
                                 var data = chart.data;
                                 return data.labels.map(function (label, index) {
-                                    var value = Number(data.datasets[0].data[index]) || 0;
                                     return {
-                                        text: '',
+                                        text: label,
                                         fillStyle: colors[index],
                                         strokeStyle: colors[index],
                                         lineWidth: 0,
