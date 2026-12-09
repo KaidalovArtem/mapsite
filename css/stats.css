@@ -350,11 +350,8 @@ code {
     font-size: var(--font-size-lg);
 }
 
-#groups-chart-title {
-    white-space: nowrap;
-}
-
-#groups-pie-block .stats-panel-title-row h3 {
+.stats-png-export #groups-chart-title,
+.stats-png-export #groups-pie-block .stats-panel-title-row h3 {
     white-space: nowrap;
 }
 
