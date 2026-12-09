@@ -2280,10 +2280,18 @@
         var wrap = canvas.closest('.stats-chart-wrap');
         var fallback = document.getElementById('groups-pie-fallback');
         var note = document.getElementById('groups-pie-note');
-        var values = model.order.map(function (name) {
-            return model.totals[name] ? Number(model.totals[name].gain) || 0 : 0;
+        // Круг показывает нетто. Отрицательный сектор нарисовать нельзя,
+        // поэтому, как в Google Sheets, в круг идут только группы с
+        // положительным нетто и доли нормируются на их сумму; остальные
+        // перечисляются в примечании.
+        var groups = model.order.map(function (name) {
+            var totals = model.totals[name] || { net: 0 };
+            var net = Number(totals.net) || 0;
+            return { name: name, net: net, value: net > 0 ? net : 0 };
         });
-        var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+        var included = groups.filter(function (group) { return group.value > 0; });
+        var excluded = groups.filter(function (group) { return group.net <= 0; });
+        var total = included.reduce(function (sum, group) { return sum + group.value; }, 0);
         if (!(total > 0)) {
             destroyChart('groupsPie');
             block.classList.add('hidden');
@@ -2297,8 +2305,10 @@
         }
         block.classList.remove('hidden');
         chartAvailable(wrap, fallback);
-        var colors = model.order.map(function (name) {
-            return GROUPING_COLORS[name] || '#6c757d';
+        var labels = included.map(function (group) { return groupDisplayName(group.name); });
+        var values = included.map(function (group) { return group.value; });
+        var colors = included.map(function (group) {
+            return GROUPING_COLORS[group.name] || '#6c757d';
         });
         var share = function (value) { return total > 0 ? value / total * 100 : 0; };
         destroyChart('groupsPie');
@@ -2306,7 +2316,7 @@
             type: 'pie',
             plugins: [pieValuesPlugin],
             data: {
-                labels: model.order.map(function (name) { return groupDisplayName(name); }),
+                labels: labels,
                 datasets: [{
                     data: values,
                     backgroundColor: colors,
@@ -2361,8 +2371,15 @@
             }
         });
         if (note) {
-            note.textContent = tr('Всего: ', 'Total: ') + '+' + formatNumber(total) + ' ' + unitKm2()
+            var noteText = tr('Всего: ', 'Total: ') + '+' + formatNumber(total) + ' ' + unitKm2()
                 + ' · ' + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
+            if (excluded.length) {
+                noteText += tr(' · Нетто ≤ 0: ', ' · Net ≤ 0: ')
+                    + excluded.map(function (group) {
+                        return groupDisplayName(group.name) + ' ' + signed(group.net);
+                    }).join(', ');
+            }
+            note.textContent = noteText;
         }
     }
 
