@@ -355,6 +355,11 @@
     width: auto !important;
 }
 
+/* Длинные неразрывные куски (ссылки, номера) — переносим, а не вылезаем за попап */
+.units-ua-popup .collapse-content {
+    overflow-wrap: anywhere;
+}
+
 .units-ua-details-btn-wrap {
     margin-top: 10px;
     text-align: left;
