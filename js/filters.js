@@ -719,25 +719,40 @@ function parseUnitsUaDetails(text) {
     };
     if (!text) return details;
 
+    // Поиск заголовка секции, только с начала строки
+    // (чтобы не ловить "состав" внутри слов, например "в составе")
+    // Возвращает { headerStart, contentStart } или null
+    const findSection = function(name) {
+        const re = new RegExp('(?:^|\\n)[ \\t\\n]*' + name + ':?', 'i');
+        const m = text.match(re);
+        if (!m) return null;
+        return { headerStart: m.index, contentStart: m.index + m[0].length };
+    };
+    // Позиция первой строки с хэштегом (конец секций)
+    const hashMatch = text.match(/(?:^|\n)[ \t\n]*#[^\s\n]/);
+    const hashPos = hashMatch ? hashMatch.index : text.length;
+
     // Парсинг "Описание" – исключаем строки, начинающиеся с префиксов ссылок
-    const descRegex = /Описание:?\s*([\s\S]*?)(?=\n\s*(?:ТГ|ФБ|Ют|Тв|Инст|Тик|X|Facebook|Telegram|Youtube|Instagram|TikTok|Twitter|Link|Сайт|Веб|http|Состав|Вооружение|$))/i;
+    const descRegex = /Описание:?\s*([\s\S]*?)(?=\n\s*(?:ТГ|ФБ|Ют|Тв|Инст|Тик|X|Facebook|Telegram|Youtube|Instagram|TikTok|Twitter|Link|Сайт|Веб|http|Состав|Вооружение)|(?:^|\n)[ \t\n]*#[^\s\n]|$)/i;
     const descMatch = text.match(descRegex);
     if (descMatch) {
         details.description = descMatch[1].trim();
     }
 
-    // Ищем секцию "Состав" – от слова "Состав" (с двоеточием или без) до следующего пустого блока или до "Вооружение"
-    const compRegex = /Состав:?[\s\n]*([\s\S]*?)Вооружение/i;
-    const compMatch = text.match(compRegex);
-    if (compMatch) {
-        details.composition = compMatch[1].trim();
+    // Секция "Состав" – от заголовка с начала строки до заголовка "Вооружение", первой строки с хэштегом или конца
+    const compSec = findSection('Состав');
+    const armSec = findSection('Вооружение');
+    if (compSec) {
+        let compEnd = text.length;
+        if (armSec && armSec.headerStart > compSec.contentStart) compEnd = armSec.headerStart;
+        else if (hashPos > compSec.contentStart) compEnd = hashPos;
+        details.composition = text.slice(compSec.contentStart, compEnd).trim();
     }
 
-    // Ищем секцию "Вооружение" – от слова "Вооружение" до следующего пустого блока или до заголовков (РСЗО, Тяжёлая бронетехника, Зенитно-ракетные, #)
-    const armRegex = /Вооружение:?[\s\n]*([^#]+)/i;
-    const armMatch = text.match(armRegex);
-    if (armMatch) {
-        details.armament = armMatch[1].trim();
+    // Секция "Вооружение" – от заголовка с начала строки до первой строки с хэштегом или конца
+    if (armSec) {
+        const armEnd = hashPos > armSec.contentStart ? hashPos : text.length;
+        details.armament = text.slice(armSec.contentStart, armEnd).trim();
     }
 
     // Формирование по хэштегу
