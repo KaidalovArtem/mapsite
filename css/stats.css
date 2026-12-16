@@ -790,6 +790,10 @@ code {
     overflow: visible;
 }
 
+.stats-png-export .stats-table-wrap {
+    overflow: visible;
+}
+
 .stats-png-wide .stats-chart-scroll {
     overflow: visible;
 }

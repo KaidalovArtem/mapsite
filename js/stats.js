@@ -3386,6 +3386,19 @@
         var saved = null;
         if (wide) frame.classList.add('stats-png-wide');
         frame.classList.add('stats-png-export');
+        if (!wide) {
+            var tableWrap = frame.querySelector('.stats-table-wrap');
+            var table = tableWrap ? tableWrap.querySelector('.stats-table') : null;
+            if (tableWrap && table) {
+                var border = (parseFloat(getComputedStyle(tableWrap).borderLeftWidth) || 0)
+                    + (parseFloat(getComputedStyle(tableWrap).borderRightWidth) || 0);
+                var neededWidth = Math.ceil(table.getBoundingClientRect().width + border);
+                if (neededWidth > frame.getBoundingClientRect().width + 0.5) {
+                    saved = { frame: frame.style.width || '' };
+                    frame.style.width = neededWidth + 'px';
+                }
+            }
+        }
         function cleanup() {
             frame.classList.remove('stats-png-wide');
             frame.classList.remove('stats-png-export');
@@ -3411,8 +3424,13 @@
                     scale: PNG_SCALE,
                     font: true,
                     filter: pngFilter,
-                    onCloneNode: function (node) {
-                        if (node.tagName === 'H2' || node.tagName === 'H3') node.style.whiteSpace = 'nowrap';
+                    onCloneEachNode: function (node) {
+                        if (node.tagName === 'H2' || node.tagName === 'H3' || node.tagName === 'P'
+                            || node.classList.contains('stats-panel-head-main')
+                            || node.classList.contains('stats-direction-intro')) {
+                            node.style.width = 'auto';
+                            node.style.height = 'auto';
+                        }
                     }
                 }).then(function (dataUrl) {
                     savePngWithSignature(dataUrl, name);
