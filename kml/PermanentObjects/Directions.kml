@@ -892,7 +892,7 @@
 <name>Славянское</name>
 <styleUrl>#dir</styleUrl>
 <description>Площадь: 8743.46 км²</description>
-<ExtendedData><Data name="id"><value>slavyansk</value></Data><Data name="group"><value>Запад</value></Data></ExtendedData>
+<ExtendedData><Data name="id"><value>slavyansk</value></Data><Data name="group"><value>Юг</value></Data></ExtendedData>
 <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>
 37.262320,49.165581,0 37.263206,49.165585,0 37.264461,49.165592,0 37.266183,49.165522,0 37.267041,49.165262,0 37.267534,49.164975,0
 37.267851,49.164666,0 37.267910,49.164315,0 37.267760,49.163824,0 37.267148,49.162926,0 37.266516,49.162256,0 37.265850,49.161793,0
@@ -2396,7 +2396,7 @@
 <name>Херсонское</name>
 <styleUrl>#dir</styleUrl>
 <description>Площадь: 40305.40 км²</description>
-<ExtendedData><Data name="id"><value>herson</value></Data><Data name="group"><value>Юг</value></Data></ExtendedData>
+<ExtendedData><Data name="id"><value>herson</value></Data><Data name="group"><value>Днепр</value></Data></ExtendedData>
 <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>
 31.58782,47.04493,0 31.55644,47.04791,0 31.55234,47.04815,0 31.49439,47.04972,0 31.48933,47.04971,0 31.46005,47.04917,0
 31.44206,47.04848,0 31.40365,47.04597,0 31.40066,47.04572,0 31.33520,47.03778,0 31.33256,47.03737,0 31.24778,47.01979,0

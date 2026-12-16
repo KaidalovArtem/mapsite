@@ -166,7 +166,7 @@ test('KML направлений: Славянское разделено на �
     const slavyansk = directions.find(direction => direction.id === 'slavyansk');
     const krasnolimansk = directions.find(direction => direction.id === 'krasnolimansk');
     assert.equal(slavyansk.name, 'Славянское');
-    assert.equal(slavyansk.group, 'Запад');
+    assert.equal(slavyansk.group, 'Юг');
     assert.equal(krasnolimansk.name, 'Краснолиманское');
     assert.equal(krasnolimansk.group, 'Запад');
     assert.ok(StatsEngine.pointInRing([37.6056, 48.8531], slavyansk.polygon), 'Славянск должен быть в Славянском');
@@ -397,6 +397,118 @@ test('averageRateSeries: годовой режим — последний вид
         { month: '2024-02', net: 50, days: 10 }
     ];
     assert.deepEqual(StatsSeries.averageRateSeries(all, all, true), [3, 4]);
+});
+
+test('groupSeries: месячные суммы по группам', () => {
+    const directions = [
+        { id: 'a', group: 'Север', periods: [
+            { month: '2025-01', gain: 10, loss: 5, net: 5 },
+            { month: '2025-02', gain: 1, loss: 2, net: -1 }
+        ] },
+        { id: 'b', group: 'Запад', periods: [
+            { month: '2025-01', gain: 2, loss: 0, net: 2 },
+            { month: '2025-02', gain: 0, loss: 3, net: -3 }
+        ] }
+    ];
+    const periods = [{ month: '2025-01' }, { month: '2025-02' }];
+    const model = StatsSeries.groupSeries(directions, periods, ['Север', 'Запад'], false);
+    assert.deepEqual(model.labels, ['2025-01', '2025-02']);
+    assert.deepEqual(model.net['Север'], [5, -1]);
+    assert.deepEqual(model.net['Запад'], [2, -3]);
+    assert.deepEqual(model.gain['Север'], [10, 1]);
+    assert.deepEqual(model.totals['Запад'], { gain: 2, loss: 3, net: -1 });
+});
+
+test('groupSeries: годовой режим суммирует месяцы года', () => {
+    const directions = [
+        { id: 'a', group: 'Север', periods: [
+            { month: '2025-01', gain: 10, loss: 5, net: 5 },
+            { month: '2025-02', gain: 1, loss: 2, net: -1 }
+        ] }
+    ];
+    const periods = [{ month: '2025-01' }, { month: '2025-02' }];
+    const model = StatsSeries.groupSeries(directions, periods, ['Север'], true);
+    assert.deepEqual(model.labels, ['2025']);
+    assert.deepEqual(model.partial, [false]);
+    assert.deepEqual(model.net['Север'], [4]);
+    assert.deepEqual(model.totals['Север'], { gain: 11, loss: 7, net: 4 });
+});
+
+test('groupSeries: суммы stats.json сходятся с помесячными направлениями', () => {
+    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'stats/stats.json'), 'utf8'));
+    const order = ['Север', 'Запад', 'Юг', 'Центр', 'Восток', 'Днепр'];
+    const model = StatsSeries.groupSeries(data.directions, data.periods, order, false);
+    const expected = data.periods.reduce((sum, period) => {
+        return sum + (period.directions || []).reduce((inner, item) => inner + item.net, 0);
+    }, 0);
+    const actual = order.reduce((sum, name) => sum + (model.totals[name] ? model.totals[name].net : 0), 0);
+    assert.ok(Math.abs(actual - expected) < 0.01, 'actual=' + actual + ' expected=' + expected);
+    assert.deepEqual(model.order, order);
+});
+
+test('clipBound: пустой и малый ряд дают 50', () => {
+    assert.equal(StatsSeries.clipBound([]), 50);
+    assert.equal(StatsSeries.clipBound([0, 3.2, -1.1]), 50);
+});
+
+test('clipBound: округляет вверх до 50 и ограничивает 300', () => {
+    assert.equal(StatsSeries.clipBound([73.2]), 100);
+    assert.equal(StatsSeries.clipBound([-120]), 150);
+    assert.equal(StatsSeries.clipBound([292.7]), 300);
+    assert.equal(StatsSeries.clipBound([-941.11, 454.23, 301]), 300);
+});
+
+test('layoutClippedLabels: три подписи на одном краю расходятся по строкам', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 100, width: 20, positive: true },
+        { x: 111, width: 20, positive: true },
+        { x: 122, width: 20, positive: true }
+    ]);
+    assert.deepEqual(rows, [0, 1, 2]);
+});
+
+test('layoutClippedLabels: третья подпись возвращается в свободную строку', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 0, width: 20.4, positive: true },
+        { x: 11.31, width: 20.4, positive: true },
+        { x: 22.62, width: 20.4, positive: true }
+    ]);
+    assert.deepEqual(rows, [0, 1, 0]);
+});
+
+test('layoutClippedLabels: далёкие и разносторонние подписи остаются в строке 0', () => {
+    const rows = StatsSeries.layoutClippedLabels([
+        { x: 0, width: 20, positive: true },
+        { x: 100, width: 20, positive: true },
+        { x: 0, width: 20, positive: false }
+    ]);
+    assert.deepEqual(rows, [0, 0, 0]);
+});
+
+test('layoutBarLabels: подписи одного месяца не пересекаются', () => {
+    const items = [
+        { x: 10, width: 24, y: 100, positive: true },
+        { x: 14, width: 24, y: 100, positive: true },
+        { x: 18, width: 24, y: 100, positive: true }
+    ];
+    const out = StatsSeries.layoutBarLabels(items, 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 90, 80]);
+});
+
+test('layoutBarLabels: разные X не конфликтуют', () => {
+    const out = StatsSeries.layoutBarLabels([
+        { x: 10, width: 20, y: 100, positive: true },
+        { x: 120, width: 20, y: 100, positive: true }
+    ], 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 100]);
+});
+
+test('layoutBarLabels: отрицательные разводятся вниз', () => {
+    const out = StatsSeries.layoutBarLabels([
+        { x: 10, width: 24, y: 100, positive: false },
+        { x: 14, width: 24, y: 100, positive: false }
+    ], 10);
+    assert.deepEqual(out.map((item) => item.labelY), [100, 110]);
 });
 
 console.log('\nВсе проверки пройдены.');

@@ -10,13 +10,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Wallpoet&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/variables.css">
-    <link rel="stylesheet" href="css/stats.css?v=20261201e">
+    <link rel="stylesheet" href="css/stats.css?v=20261216c">
     <link rel="stylesheet" href="css/language.css">
     <script src="js/vendor/chart.umd.js" defer></script>
     <script src="js/vendor/modern-screenshot.js" defer></script>
     <script src="js/chart-axis.js?v=20261116a" defer></script>
-    <script src="js/stats-series.js?v=20261201b" defer></script>
-    <script src="js/stats.js?v=20261201g" defer></script>
+    <script src="js/stats-series.js?v=20261207d" defer></script>
+    <script src="js/stats.js?v=20261216a" defer></script>
 </head>
 <body class="stats-page">
     <header class="stats-header">
@@ -79,10 +79,19 @@
                         </div>
                         <p id="stats-chart-sub" class="stats-panel-sub" data-ru="Продвижение — выше нуля, отход — ниже нуля, линия — всего." data-en="Advance — above zero, withdrawal — below zero, line — total.">Продвижение — выше нуля, отход — ниже нуля, линия — всего.</p>
                     </div>
-                    <div class="stats-legend" aria-hidden="true">
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-gain"></span><span data-ru="продвижение" data-en="advance">продвижение</span></span>
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-loss"></span><span data-ru="отход" data-en="withdrawal">отход</span></span>
-                        <span class="stats-legend-item"><span class="stats-dot stats-dot-net"></span><span data-ru="всего" data-en="total">всего</span></span>
+                    <div class="stats-legend" role="group" aria-label="Серии графика" data-aria-ru="Серии графика" data-aria-en="Chart series">
+                        <button type="button" class="stats-legend-item" data-series="gain" aria-pressed="true">
+                            <span class="stats-dot stats-dot-gain"></span>
+                            <span data-ru="продвижение" data-en="advance">продвижение</span>
+                        </button>
+                        <button type="button" class="stats-legend-item" data-series="loss" aria-pressed="true">
+                            <span class="stats-dot stats-dot-loss"></span>
+                            <span data-ru="отход" data-en="withdrawal">отход</span>
+                        </button>
+                        <button type="button" class="stats-legend-item" data-series="net" aria-pressed="true">
+                            <span class="stats-dot stats-dot-net"></span>
+                            <span data-ru="всего" data-en="total">всего</span>
+                        </button>
                     </div>
                 </div>
                 <div class="stats-chart-wrap">
@@ -335,24 +344,51 @@
 
             <details id="groups" class="stats-panel stats-fold hidden">
                 <summary class="stats-fold-summary">
-                    <h2 data-ru="По группировкам" data-en="By group">По группировкам</h2>
-                    <span id="stats-groups-sub" class="stats-panel-sub" data-ru="Всего по группам направлений за выбранный период." data-en="Total by direction groups for the selected period.">Всего по группам направлений за выбранный период.</span>
+                    <h2 data-ru="Группировки войск ВС РФ" data-en="Russian Armed Forces groupings">Группировки войск ВС РФ</h2>
+                    <span id="stats-groups-sub" class="stats-panel-sub" data-ru="Нетто по группировкам, круг — нетто за период." data-en="Net by groupings; the pie — net for the period.">Нетто по группировкам, круг — нетто за период.</span>
                 </summary>
                 <div class="stats-fold-body">
-                <div class="stats-fold-actions">
-                    <button type="button" class="stats-icon-btn stats-png-btn" data-shot="#groups" data-file="territory-groups" title="Скачать PNG" aria-label="Скачать график и таблицу в PNG" data-title-ru="Скачать PNG" data-title-en="Download PNG" data-aria-ru="Скачать график и таблицу в PNG" data-aria-en="Download chart and table as PNG">
-                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
+                <div id="groups-bars-block">
+                    <div class="stats-panel-title-row">
+                        <h3 id="groups-chart-title" data-ru="Наступление группировок ВС РФ" data-en="Advance of Russian Armed Forces groupings">Наступление группировок ВС РФ</h3>
+                        <div class="stats-granularity" role="group" aria-label="Дискретность графика группировок" data-aria-ru="Дискретность графика группировок" data-aria-en="Groupings chart granularity">
+                            <button type="button" data-groups-granularity="month" class="is-active" aria-pressed="true" data-ru="Месяцы" data-en="Months">Месяцы</button>
+                            <button type="button" data-groups-granularity="year" aria-pressed="false" data-ru="Годы" data-en="Years">Годы</button>
+                        </div>
+                        <button type="button" class="stats-icon-btn stats-png-btn" data-shot="#groups-bars-block" data-file="territory-groupings" title="Скачать PNG" aria-label="Скачать график в PNG" data-title-ru="Скачать PNG" data-title-en="Download PNG" data-aria-ru="Скачать график в PNG" data-aria-en="Download chart as PNG">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <p id="groups-chart-sub" class="stats-chart-sub" data-ru="Прогресс в зонах ответственности группировок" data-en="Progress in groupings' areas of responsibility">Прогресс в зонах ответственности группировок</p>
+                    <div id="groups-chart-scroll" class="stats-chart-scroll">
+                        <div id="groups-chart-inner" class="stats-chart-scroll-inner">
+                            <div class="stats-chart-wrap stats-chart-wrap--groups">
+                                <canvas id="groups-chart" aria-label="График нетто по группировкам" data-aria-ru="График нетто по группировкам" data-aria-en="Net by groupings chart" role="img"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <p id="stats-groups-chart-note" class="stats-chart-note"></p>
+                    <p id="groups-chart-fallback" class="stats-note hidden" data-ru="График недоступен: не загрузилась библиотека Chart.js. Таблица ниже работает." data-en="Chart unavailable: Chart.js failed to load. The table below still works.">График недоступен: не загрузилась библиотека Chart.js. Таблица ниже работает.</p>
                 </div>
-                <div class="stats-chart-wrap">
-                    <canvas id="groups-chart" aria-label="График всего по группировкам" data-aria-ru="График всего по группировкам" data-aria-en="Chart of totals by groups" role="img"></canvas>
+                <div id="groups-pie-block" class="stats-direction-detail hidden">
+                    <div class="stats-panel-title-row">
+                        <h3 data-ru="Вклад в продвижение группировок ВС РФ" data-en="Contribution to the advance of Russian Armed Forces groupings">Вклад в продвижение группировок ВС РФ</h3>
+                        <button type="button" class="stats-icon-btn stats-png-btn" data-shot="#groups-pie-block" data-file="territory-groupings-pie" title="Скачать PNG" aria-label="Скачать график в PNG" data-title-ru="Скачать PNG" data-title-en="Download PNG" data-aria-ru="Скачать график в PNG" data-aria-en="Download chart as PNG">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <p class="stats-chart-sub" data-ru="Доля территорий занятых в зонах ответственности группировок войск" data-en="Share of territories occupied in groupings' areas of responsibility">Доля территорий занятых в зонах ответственности группировок войск</p>
+                    <div class="stats-chart-wrap stats-chart-wrap--pie">
+                        <canvas id="groups-pie-chart" aria-label="Круговая диаграмма продвижения по группировкам" data-aria-ru="Круговая диаграмма продвижения по группировкам" data-aria-en="Advance by groupings pie chart" role="img"></canvas>
+                    </div>
+                    <p id="groups-pie-note" class="stats-chart-note"></p>
+                    <p id="groups-pie-fallback" class="stats-note hidden" data-ru="График недоступен: не загрузилась библиотека Chart.js." data-en="Chart unavailable: Chart.js failed to load.">График недоступен: не загрузилась библиотека Chart.js.</p>
                 </div>
-                <p id="groups-chart-fallback" class="stats-note hidden" data-ru="График недоступен: не загрузилась библиотека Chart.js. Таблица ниже работает." data-en="Chart unavailable: Chart.js failed to load. The table below still works.">График недоступен: не загрузилась библиотека Chart.js. Таблица ниже работает.</p>
                 <div class="stats-table-wrap">
                     <table class="stats-table">
                         <thead>
                             <tr>
-                                <th data-ru="Группировка" data-en="Group">Группировка</th>
+                                <th data-ru="Группировка" data-en="Grouping">Группировка</th>
                                 <th class="num" data-ru="Продвижение, км²" data-en="Advance, km²">Продвижение, км²</th>
                                 <th class="num" data-ru="Отход, км²" data-en="Withdrawal, km²">Отход, км²</th>
                                 <th class="num" data-ru="Всего, км²" data-en="Total, km²">Всего, км²</th>

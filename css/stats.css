@@ -265,6 +265,7 @@ code {
     box-shadow: var(--shadow-sm);
     padding: 20px 22px 18px;
     margin-bottom: 18px;
+    scroll-margin-top: calc(var(--stats-header-height, 61px) + var(--stats-toolbar-height, 64px) + 12px);
 }
 
 .stats-panel h2 {
@@ -347,6 +348,11 @@ code {
 .stats-panel-title-row h3 {
     margin: 0;
     font-size: var(--font-size-lg);
+}
+
+.stats-png-export #groups-chart-title,
+#groups-pie-block.stats-png-export .stats-panel-title-row h3 {
+    white-space: nowrap;
 }
 
 /* У первого графика темпа заголовок дублирует название ката.
@@ -491,7 +497,7 @@ code {
     line-height: 1.75;
 }
 
-.stats-chart-tooltip-row b { font-weight: 600; }
+.stats-chart-tooltip-row b { font-weight: 600; white-space: nowrap; }
 .stats-chart-tooltip-row b.gain { color: #ffb3aa; }
 .stats-chart-tooltip-row b.loss { color: #9ec5f5; }
 
@@ -518,6 +524,35 @@ code {
     height: 100% !important;
 }
 
+.stats-chart-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    scrollbar-width: thin;
+}
+
+.stats-chart-scroll-inner {
+    height: 630px;
+    min-width: 100%;
+}
+
+.stats-chart-wrap--groups {
+    height: 630px;
+    max-height: none;
+    overflow: visible;
+}
+
+.stats-chart-wrap--pie {
+    height: 420px;
+    margin-top: 8px;
+}
+
+.stats-chart-sub {
+    margin: -2px 0 8px;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+}
+
 .stats-legend {
     display: flex;
     flex-wrap: wrap;
@@ -532,6 +567,21 @@ code {
     align-items: center;
     gap: 6px;
     white-space: nowrap;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.stats-legend-item[aria-pressed="false"] {
+    opacity: 0.4;
+}
+
+.stats-legend-item:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
 }
 
 .stats-dot {
@@ -740,6 +790,10 @@ code {
     overflow: visible;
 }
 
+.stats-png-wide .stats-chart-scroll {
+    overflow: visible;
+}
+
 .stats-table tbody tr.is-total td {
     font-weight: 700;
     background: var(--gray-50);
@@ -766,6 +820,9 @@ code {
     align-items: center;
     gap: 14px;
     flex-wrap: wrap;
+    position: sticky;
+    top: var(--stats-header-height, 61px);
+    z-index: 15;
     margin-bottom: 18px;
     padding: 10px 14px;
     background: var(--surface);
@@ -816,12 +873,14 @@ code {
 .stats-toolbar-stats .sep { color: var(--gray-400); font-weight: 400; }
 
 .stats-toolbar.is-gain {
-    background: linear-gradient(180deg, rgba(224, 27, 11, 0.055), var(--surface) 70%);
+    background-color: var(--surface);
+    background-image: linear-gradient(180deg, rgba(224, 27, 11, 0.055), rgba(255, 255, 255, 0) 70%);
     border-color: rgba(224, 27, 11, 0.18);
 }
 
 .stats-toolbar.is-loss {
-    background: linear-gradient(180deg, rgba(47, 99, 184, 0.06), var(--surface) 70%);
+    background-color: var(--surface);
+    background-image: linear-gradient(180deg, rgba(47, 99, 184, 0.06), rgba(255, 255, 255, 0) 70%);
     border-color: rgba(47, 99, 184, 0.20);
 }
 
@@ -986,6 +1045,47 @@ code {
     }
 }
 
+/* На телефоне (включая альбомную ориентацию) панель периода остаётся
+   липкой, но занимает одну компактную строку без якорной навигации. */
+@media (max-width: 760px), (max-height: 500px) {
+    .stats-toolbar {
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 8px;
+        margin-bottom: 12px;
+        padding: 4px 8px;
+        border-radius: var(--radius-md);
+    }
+
+    .stats-toolbar .stats-range > span {
+        display: none;
+    }
+
+    .stats-toolbar .stats-range select {
+        height: 28px;
+        padding: 0 22px 0 8px;
+        font-size: 12px;
+    }
+
+    .stats-toolbar-stats {
+        display: block;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .stats-toolbar-stats .sep {
+        margin: 0 6px;
+    }
+
+    .stats-jump {
+        display: none;
+    }
+}
+
 @media (max-width: 760px) {
     .stats-header-inner {
         padding: 10px 14px;
@@ -1045,6 +1145,11 @@ code {
         max-height: 80vh;
     }
 
+    .stats-chart-wrap--groups {
+        height: 630px;
+        max-height: none;
+    }
+
     .stats-table {
         min-width: 720px;
         font-size: var(--font-size-xs);
@@ -1053,16 +1158,6 @@ code {
     .stats-table th,
     .stats-table td {
         padding: 8px 9px;
-    }
-
-    .stats-toolbar {
-        align-items: flex-start;
-        gap: 10px;
-    }
-
-    .stats-jump {
-        width: 100%;
-        margin-left: 0;
     }
 
     .stats-panel-actions {

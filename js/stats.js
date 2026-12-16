@@ -25,7 +25,7 @@
     var numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
     var shareFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var rateFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-    var charts = { main: null, total: null, direction: null, groups: null, region: null, pace: null, yearPace: null };
+    var charts = { main: null, total: null, direction: null, groups: null, groupsPie: null, region: null, pace: null, yearPace: null };
     var state = {
         data: null,
         range: 'all',
@@ -35,10 +35,11 @@
         granularity: 'month',
         paceGranularity: 'month',
         paceDetail: false,
-        yearPaceGranularity: 'month'
+        yearPaceGranularity: 'month',
+        groupsGranularity: 'month',
+        series: { net: true, gain: true, loss: true }
     };
     var GROUP_FALLBACK = 'Без группы';
-    var GROUP_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#6c757d'];
     var DIRECTION_COLORS = ['#c81e0f', '#2f63b8', '#1f8a4c', '#b8860b', '#7a4fb3', '#0f8b8d',
         '#d1495b', '#3d5a80', '#8a5a44', '#5c8001', '#9c6644', '#6c757d', '#bc6c25'];
     var YEAR_COLORS = { '2023': '#8a5a44', '2024': '#5c8001', '2025': '#2f63b8' };
@@ -47,17 +48,17 @@
     // остаются в таблице с прочерками — геометрию для них ещё нужно нарезать.
     var DIRECTION_ROWS = [
         { id: 'chernihiv', ru: 'Черниговская зона безопасности', en: 'Chernihiv security zone' },
-        { id: 'sumy', ru: 'Сумская зона безопасности', en: 'Sumy security zone' },
-        { id: 'kursk', ru: 'Курская область', en: 'Kursk region' },
-        { id: 'kharkiv', ru: 'Харьковская зона безопасности', en: 'Kharkiv security zone' },
-        { id: 'kupyansk', ru: 'Купянское направление', en: 'Kupyansk direction' },
-        { id: 'borovaya', ru: 'Сватово-Боровая', en: 'Svatovo–Borovaya' },
-        { id: 'krasnolimansk', ru: 'Краснолиманское направление', en: 'Krasny Liman direction' },
-        { id: 'slavyansk', ru: 'Славянское направление', en: 'Slavyansk direction' },
-        { id: 'krasnoarmeysk', ru: 'Красноармейское направление', en: 'Krasnoarmeysk direction' },
-        { id: 'donetsk_zaporizhzhia', ru: 'Южнодонецко-Запорожское направление', en: 'South Donetsk–Zaporizhzhia direction' },
-        { id: 'dnipropetrovsk', ru: 'Днепропетровская зона безопасности', en: 'Dnipropetrovsk security zone' },
-        { id: 'orekhiv', ru: 'Днепровско-Запорожское направление', en: 'Dnipro–Zaporizhzhia direction' },
+        { id: 'sumy', ru: 'Сумская зона безопасности', en: 'Sumy security zone', places: 'Сумская область' },
+        { id: 'kursk', ru: 'Курская область', en: 'Kursk region', places: 'Суджа, Глушково, Тёткино' },
+        { id: 'kharkiv', ru: 'Харьковская зона безопасности', en: 'Kharkiv security zone', places: 'Золочев, Липцы, Волчанск, Великий Бурлук' },
+        { id: 'kupyansk', ru: 'Купянское направление', en: 'Kupyansk direction', places: 'Купянск, Двуречная, Купянск-Узловой' },
+        { id: 'borovaya', ru: 'Сватово-Боровая', en: 'Svatovo–Borovaya', places: 'Сватово, Боровая, Изюм' },
+        { id: 'krasnolimansk', ru: 'Краснолиманское направление', en: 'Krasny Liman direction', places: 'Кременная, Красный Лиман' },
+        { id: 'slavyansk', ru: 'Славянское направление', en: 'Slavyansk direction', places: 'Северск, Часов Яр, Артёмовск, Дзержинск, Константиновка, Краматорск, Славянск' },
+        { id: 'krasnoarmeysk', ru: 'Красноармейское направление', en: 'Krasnoarmeysk direction', places: 'Авдеевка, Курахово, Новогродовка, Димитров, Красноармейск, Доброполье' },
+        { id: 'donetsk_zaporizhzhia', ru: 'Южнодонецко-Запорожское направление', en: 'South Donetsk–Zaporizhzhia direction', places: 'Угледар, Великая Новосёлка, Гуляйполе, Новониколаевка' },
+        { id: 'dnipropetrovsk', ru: 'Днепропетровская зона безопасности', en: 'Dnipropetrovsk security zone', places: 'Покровское, Межевая, Павлоград' },
+        { id: 'orekhiv', ru: 'Днепровско-Запорожское направление', en: 'Dnipro–Zaporizhzhia direction', places: 'Орехов, Каменское, Степногорск, Камышеваха' },
         { id: 'herson', ru: 'Херсонское направление', en: 'Kherson direction' }
     ];
     var DIRECTION_LABELS = {};
@@ -87,6 +88,19 @@
         'Без группы': 'No group',
         'Тест': 'Test'
     };
+    // Порядок и цвета группировок из ТЗ; незнакомые группы уходят в конец.
+    var GROUPING_ORDER = ['Север', 'Запад', 'Юг', 'Центр', 'Восток', 'Днепр'];
+    var GROUPING_COLORS = {
+        'Север': '#3399ff',
+        'Запад': '#339966',
+        'Юг': '#ffcc00',
+        'Центр': '#cccccc',
+        'Восток': '#ff3333',
+        'Днепр': '#33cccc'
+    };
+    var GROUPS_VISIBLE_MONTHS = 12;
+    // Индексы датасетов «Динамики»: линия всего, столбики продвижения и отхода.
+    var SERIES_INDEX = { net: 0, gain: 1, loss: 2 };
 
     function isEn() {
         return lang === 'en';
@@ -852,6 +866,7 @@
         afterDatasetsDraw: function (chart) {
             var opts = chart.options.plugins.currentLevel;
             if (!opts || !isFinite(opts.value)) return;
+            if (typeof chart.isDatasetVisible === 'function' && !chart.isDatasetVisible(0)) return;
             var area = chart.chartArea;
             var y = chart.scales.y.getPixelForValue(opts.value);
             if (!area || !isFinite(y) || y < area.top || y > area.bottom) return;
@@ -921,6 +936,7 @@
         afterDatasetsDraw: function (chart) {
             var opts = chart.options.plugins.detailLabels;
             if (!opts || !opts.enabled) return;
+            if (typeof chart.isDatasetVisible === 'function' && !chart.isDatasetVisible(0)) return;
             var meta = chart.getDatasetMeta(0);
             if (!meta || !meta.data) return;
             var values = chart.data.datasets[0].data;
@@ -963,14 +979,17 @@
                 ? chart.data.datasets.map(function (_, index) { return index; })
                 : (opts.datasets || [0]);
             var compact = area.width < 520;
+            var fontSize = Number(opts.fontSize) || (compact ? 8 : 9);
+            var lineHeight = Number(opts.lineHeight) || (fontSize + 1);
             var ctx = chart.ctx;
+            var scale = chart.scales.y;
+            var items = [];
             ctx.save();
-            ctx.font = (compact ? '8px' : '9px') + ' Roboto, Arial, sans-serif';
+            ctx.font = fontSize + 'px Roboto, Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.lineWidth = 3;
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-            ctx.fillStyle = 'rgba(31, 35, 40, 0.82)';
             indexes.forEach(function (index) {
                 var dataset = chart.data.datasets[index];
                 var meta = chart.getDatasetMeta(index);
@@ -982,15 +1001,115 @@
                     var value = Number(raw);
                     if (!element || element.skip || !isFinite(value)) continue;
                     if (opts.minWidth && element.width < opts.minWidth) continue;
-                    var y = chart.scales.y.getPixelForValue(value);
+                    if (opts.skipClipped && scale && isFinite(scale.min) && isFinite(scale.max)
+                        && (value < scale.min || value > scale.max)) continue;
+                    var y = scale.getPixelForValue(value);
                     if (!isFinite(y)) continue;
-                    var labelY = value >= 0 ? y - 6 : y + 12;
-                    if (labelY < area.top + 8) labelY = y + 14;
-                    if (labelY > area.bottom - 8) labelY = y - 8;
-                    var text = formatRate(value);
-                    ctx.strokeText(text, element.x, labelY);
-                    ctx.fillText(text, element.x, labelY);
+                    var positive = value >= 0;
+                    var text = opts.format === 'signed' ? signed(value) : formatRate(value);
+                    var color = 'rgba(31, 35, 40, 0.82)';
+                    if (opts.highlightIndex != null && i === opts.highlightIndex && opts.highlightColor) {
+                        color = opts.highlightColor;
+                    } else if (opts.colorByDataset) {
+                        color = dataset.backgroundColor || color;
+                    }
+                    if (!opts.stack) {
+                        var labelY = positive ? y - 6 : y + 12;
+                        if (labelY < area.top + 8) labelY = y + 14;
+                        if (labelY > area.bottom - 8) labelY = y - 8;
+                        ctx.fillStyle = color;
+                        ctx.strokeText(text, element.x, labelY);
+                        ctx.fillText(text, element.x, labelY);
+                        continue;
+                    }
+                    items.push({
+                        dataIndex: i,
+                        x: element.x,
+                        width: ctx.measureText(text).width + 2,
+                        y: positive ? y - 6 : y + 12,
+                        positive: positive,
+                        text: text,
+                        color: color
+                    });
                 }
+            });
+            if (opts.stack && items.length) {
+                var byMonth = {};
+                items.forEach(function (item) {
+                    if (!byMonth[item.dataIndex]) byMonth[item.dataIndex] = [];
+                    byMonth[item.dataIndex].push(item);
+                });
+                Object.keys(byMonth).forEach(function (key) {
+                    var laid = window.StatsSeries && window.StatsSeries.layoutBarLabels
+                        ? window.StatsSeries.layoutBarLabels(byMonth[key], lineHeight)
+                        : byMonth[key];
+                    laid.forEach(function (item) {
+                        var labelY = item.labelY != null ? item.labelY : item.y;
+                        if (labelY < area.top + 8) labelY = area.top + 8;
+                        if (labelY > area.bottom - 8) labelY = area.bottom - 8;
+                        ctx.fillStyle = item.color;
+                        ctx.strokeText(item.text, item.x, labelY);
+                        ctx.fillText(item.text, item.x, labelY);
+                    });
+                });
+            }
+            ctx.restore();
+        }
+    };
+
+    // Столбики за границей шкалы: белая насечка на краю и фактическое значение.
+    var clippedBarsPlugin = {
+        id: 'clippedBars',
+        afterDatasetsDraw: function (chart) {
+            var opts = chart.options.plugins.clippedBars;
+            if (!opts || !opts.enabled) return;
+            var area = chart.chartArea;
+            var scale = chart.scales.y;
+            if (!area || !scale || !isFinite(scale.min) || !isFinite(scale.max)) return;
+            var min = scale.min;
+            var max = scale.max;
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.font = 'bold 9px Roboto, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            var items = [];
+            chart.data.datasets.forEach(function (dataset, datasetIndex) {
+                var meta = chart.getDatasetMeta(datasetIndex);
+                if (!meta || meta.hidden || !meta.data) return;
+                for (var i = 0; i < meta.data.length; i++) {
+                    var value = Number(dataset.data[i]);
+                    if (!isFinite(value) || (value <= max && value >= min)) continue;
+                    var element = meta.data[i];
+                    if (!element || element.skip) continue;
+                    var positive = value > max;
+                    var width = Math.max(2, element.width || 8);
+                    var text = signed(value);
+                    var boxWidth = ctx.measureText(text).width;
+                    var fill = dataset.backgroundColor;
+                    if (Array.isArray(fill)) fill = fill[0];
+                    items.push({
+                        x: element.x,
+                        width: boxWidth,
+                        barWidth: width,
+                        positive: positive,
+                        text: text,
+                        color: fill || '#495057'
+                    });
+                }
+            });
+            var rows = StatsSeries.layoutClippedLabels(items);
+            items.forEach(function (item, index) {
+                var edge = item.positive ? area.top : area.bottom;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(item.x - item.barWidth / 2, item.positive ? edge : edge - 2, item.barWidth, 2);
+                var row = rows[index] || 0;
+                var labelY = (item.positive ? edge + 3 : edge - 3) + (item.positive ? row * 11 : -row * 11);
+                ctx.textBaseline = item.positive ? 'top' : 'bottom';
+                ctx.fillStyle = item.color;
+                ctx.strokeText(item.text, item.x, labelY);
+                ctx.fillText(item.text, item.x, labelY);
             });
             ctx.restore();
         }
@@ -1093,7 +1212,7 @@
         return tooltip;
     }
 
-    function renderMainTooltip(context, periods, yearly) {
+    function renderMainTooltip(context, periods, yearly, extra) {
         var tooltip = context.tooltip;
         var element = ensureChartTooltip(context.chart.canvas);
         if (!element) return;
@@ -1106,6 +1225,7 @@
             element.classList.add('hidden');
             return;
         }
+        var series = extra && extra.series ? extra.series : null;
         var totalClass = valueClass(period.net);
         var title = yearly
             ? period.month + (period.partial ? '*' : '')
@@ -1113,16 +1233,34 @@
         var months = yearly && period.count > 1
             ? '<div class="stats-chart-tooltip-row"><span>' + tr('Месяцев', 'Months') + '</span><b>' + period.count + '</b></div>'
             : '';
+        var totalHtml = !series || series.net !== false
+            ? '<div class="stats-chart-tooltip-total ' + totalClass + '">'
+                + '<span>' + tr('ВСЕГО', 'TOTAL') + '</span>'
+                + '<strong>' + signed(period.net) + ' ' + unitKm2() + '</strong>'
+                + '</div>'
+            : '';
+        var gainHtml = !series || series.gain !== false
+            ? '<div class="stats-chart-tooltip-row"><span>' + tr('Продвижение', 'Advance') + '</span>'
+                + '<b class="gain">+' + formatNumber(period.gain) + '</b></div>'
+            : '';
+        var lossHtml = !series || series.loss !== false
+            ? '<div class="stats-chart-tooltip-row"><span>' + tr('Отход', 'Withdrawal') + '</span>'
+                + '<b class="loss">−' + formatNumber(period.loss) + '</b></div>'
+            : '';
         element.innerHTML = '<div class="stats-chart-tooltip-title">' + escapeHtml(title) + '</div>'
-            + '<div class="stats-chart-tooltip-total ' + totalClass + '">'
-            + '<span>' + tr('ВСЕГО', 'TOTAL') + '</span>'
-            + '<strong>' + signed(period.net) + ' ' + unitKm2() + '</strong>'
-            + '</div>'
-            + '<div class="stats-chart-tooltip-row"><span>' + tr('Продвижение', 'Advance') + '</span>'
-            + '<b class="gain">+' + formatNumber(period.gain) + '</b></div>'
-            + '<div class="stats-chart-tooltip-row"><span>' + tr('Отход', 'Withdrawal') + '</span>'
-            + '<b class="loss">−' + formatNumber(period.loss) + '</b></div>'
+            + totalHtml
+            + gainHtml
+            + lossHtml
             + months
+            + (function () {
+                if (!extra || !Array.isArray(extra.average)) return '';
+                var index = tooltip.dataPoints[0].dataIndex;
+                var average = extra.average[index];
+                if (typeof average !== 'number' || !isFinite(average)) return '';
+                return '<div class="stats-chart-tooltip-row"><span>'
+                    + escapeHtml(extra.averageLabel || tr('Средний темп за всё время', 'All-time average rate')) + '</span><b>'
+                    + signedRate(average) + ' ' + unitRate() + '</b></div>';
+            })()
             + '<div class="stats-chart-tooltip-meta">' + formatDate(period.from) + ' — ' + formatDate(period.to)
             + ' · ' + unitDays(period.days) + '<br>' + tr('Темп: ', 'Rate: ') + signed(period.rate) + ' ' + unitRate() + '</div>';
         element.classList.remove('hidden');
@@ -1208,6 +1346,7 @@
                         type: 'line',
                         label: tr('Всего', 'Total'),
                         data: nets,
+                        hidden: !state.series.net,
                         fill: 'origin',
                         borderColor: MAIN_GAIN,
                         backgroundColor: function (context) {
@@ -1248,6 +1387,7 @@
                         type: 'bar',
                         label: tr('Продвижение', 'Advance'),
                         data: gains,
+                        hidden: !state.series.gain,
                         backgroundColor: gainColors,
                         borderRadius: 2,
                         maxBarThickness: yearly ? 56 : 24,
@@ -1257,6 +1397,7 @@
                         type: 'bar',
                         label: tr('Отход', 'Withdrawal'),
                         data: losses,
+                        hidden: !state.series.loss,
                         backgroundColor: lossColors,
                         borderRadius: 2,
                         maxBarThickness: yearly ? 56 : 24,
@@ -1277,7 +1418,7 @@
                     tooltip: {
                         enabled: false,
                         external: function (context) {
-                            renderMainTooltip(context, chartPeriods, yearly);
+                            renderMainTooltip(context, chartPeriods, yearly, { series: state.series });
                         }
                     }
                 },
@@ -1310,6 +1451,7 @@
                 }
             }
         });
+        updateSeriesControls();
     }
 
     function renderPaceChart(data, periods) {
@@ -1345,11 +1487,18 @@
         var averages = window.StatsSeries && window.StatsSeries.averageRateSeries
             ? window.StatsSeries.averageRateSeries(data.periods || [], periods, yearly)
             : [];
+        var lastFullIndex = -1;
+        for (var index = chartPeriods.length - 1; index >= 0; index--) {
+            if (!chartPeriods[index].partial) { lastFullIndex = index; break; }
+        }
         var labels = chartPeriods.map(function (period) {
             return (yearly ? period.month : shortMonth(period.month)) + (period.partial ? '*' : '');
         });
         var colors = chartPeriods.map(function (period, index) {
             var positive = rates[index] >= 0;
+            if (index === lastFullIndex) {
+                return positive ? 'rgba(224, 27, 11, 1)' : 'rgba(47, 99, 184, 1)';
+            }
             var alpha = positive
                 ? (period.partial ? 0.24 : 0.45)
                 : (period.partial ? 0.20 : 0.35);
@@ -1422,11 +1571,21 @@
                     legend: { display: false },
                     currentLevel: { value: lastRate },
                     yearSeparators: { periods: yearly ? [] : chartPeriods },
-                    barValues: { enabled: state.paceDetail, datasets: [0], minWidth: 9 },
+                    barValues: {
+                        enabled: state.paceDetail,
+                        datasets: [0],
+                        minWidth: 9,
+                        format: 'rate',
+                        highlightIndex: lastFullIndex,
+                        highlightColor: lastFullIndex >= 0 && rates[lastFullIndex] >= 0 ? MAIN_GAIN : MAIN_LOSS
+                    },
                     tooltip: {
                         enabled: false,
                         external: function (context) {
-                            renderMainTooltip(context, chartPeriods, yearly);
+                            renderMainTooltip(context, chartPeriods, yearly, {
+                                average: averages,
+                                averageLabel: tr('Средний темп за всё время', 'All-time average rate')
+                            });
                         }
                     }
                 },
@@ -1888,61 +2047,52 @@
         });
     }
 
-    function buildGroupModel(data, periods) {
-        var order = [];
-        var map = {};
-        var idToGroup = {};
-        var directions = data.directions || [];
-        for (var i = 0; i < directions.length; i++) {
-            var group = directionGroup(directions[i]);
-            if (!map[group]) {
-                map[group] = { name: group, directionIds: [], totals: emptyTotals() };
-                order.push(group);
-            }
-            map[group].directionIds.push(directions[i].id);
-            idToGroup[directions[i].id] = group;
-        }
-
-        for (var g = 0; g < order.length; g++) {
-            var item = map[order[g]];
-            var totals = emptyTotals();
-            for (var d = 0; d < item.directionIds.length; d++) {
-                var direction = findDirection(data, item.directionIds[d]);
-                if (!direction) continue;
-                var directionSummary = directionTotals(direction, state.range);
-                totals.gain += directionSummary.gain;
-                totals.loss += directionSummary.loss;
-                totals.net += directionSummary.net;
-                totals.days += directionSummary.days;
-                totals.count += directionSummary.count;
-            }
-            item.totals = totals;
-        }
-
-        var periodGroups = periods.map(function (period) {
-            var values = {};
-            for (var k = 0; k < order.length; k++) values[order[k]] = 0;
-            var periodDirections = period.directions || [];
-            for (var j = 0; j < periodDirections.length; j++) {
-                var name = idToGroup[periodDirections[j].id];
-                if (name && values[name] != null) values[name] += Number(periodDirections[j].net) || 0;
-            }
-            return {
-                period: period,
-                values: values,
-                unassigned: period.unassigned ? Number(period.unassigned.net) || 0 : 0
-            };
+    function renderGroupTable(data, periods, model) {
+        var rows = model.order.map(function (name) {
+            var totals = model.totals[name];
+            return '<tr>'
+                + '<td>' + escapeHtml(groupDisplayName(name)) + '</td>'
+                + '<td class="num gain">' + (totals.gain > 0 ? '+' + formatNumber(totals.gain) : '0') + '</td>'
+                + '<td class="num loss">' + (totals.loss > 0 ? '−' + formatNumber(totals.loss) : '0') + '</td>'
+                + '<td class="num ' + (totals.net > 0 ? 'net-pos' : totals.net < 0 ? 'net-neg' : 'muted') + '">' + signed(totals.net) + '</td>'
+                + '</tr>';
         });
 
-        return {
-            order: order,
-            map: map,
-            periodGroups: periodGroups,
-            unassigned: unassignedTotals(data, state.range)
-        };
+        var unassigned = unassignedTotals(data, state.range);
+        if (unassigned.gain || unassigned.loss || unassigned.net) {
+            rows.push('<tr class="is-unassigned">'
+                + '<td>' + tr('Вне направлений', 'Unassigned') + '</td>'
+                + '<td class="num gain">' + (unassigned.gain > 0 ? '+' + formatNumber(unassigned.gain) : '0') + '</td>'
+                + '<td class="num loss">' + (unassigned.loss > 0 ? '−' + formatNumber(unassigned.loss) : '0') + '</td>'
+                + '<td class="num">' + signed(unassigned.net) + '</td>'
+                + '</tr>');
+        }
+
+        var total = summarize(periods);
+        rows.push('<tr class="is-total">'
+            + '<td>' + tr('Итого', 'Total') + '</td>'
+            + '<td class="num gain">+' + formatNumber(total.gain) + '</td>'
+            + '<td class="num loss">−' + formatNumber(total.loss) + '</td>'
+            + '<td class="num">' + signed(total.net) + '</td>'
+            + '</tr>');
+        document.getElementById('stats-groups-body').innerHTML = rows.join('');
     }
 
-    function renderGroupChart(data, periods, model) {
+    function applyGroupsWidth(model) {
+        var inner = document.getElementById('groups-chart-inner');
+        if (!inner) return;
+        var count = model && model.labels ? model.labels.length : 0;
+        var factor = state.groupsGranularity === 'year' ? 1 : Math.max(1, count / GROUPS_VISIBLE_MONTHS);
+        inner.style.width = 'calc(100% * ' + factor.toFixed(4) + ')';
+    }
+
+    function scrollGroupsToEnd() {
+        var scroll = document.getElementById('groups-chart-scroll');
+        if (!scroll) return;
+        window.requestAnimationFrame(function () { scroll.scrollLeft = scroll.scrollWidth; });
+    }
+
+    function renderGroupChart(periods, model) {
         var canvas = document.getElementById('groups-chart');
         if (!canvas) return;
         var wrap = canvas.closest('.stats-chart-wrap');
@@ -1951,35 +2101,36 @@
             chartUnavailable(wrap, fallback);
             return;
         }
-        if (!periods.length || !model.order.length) {
+        if (!model.labels.length || !model.order.length) {
             chartUnavailable(wrap, fallback);
             return;
         }
         chartAvailable(wrap, fallback);
 
-        var labels = periods.map(function (period) {
-            return shortMonth(period.month) + (period.partial ? '*' : '');
+        var yearly = state.groupsGranularity === 'year';
+        var labels = model.labels.map(function (label, index) {
+            return (yearly ? label : shortMonth(label)) + (model.partial[index] ? '*' : '');
         });
-        var datasets = model.order.map(function (name, index) {
+        var datasets = model.order.map(function (name) {
             return {
                 label: groupDisplayName(name),
-                data: model.periodGroups.map(function (item) { return item.values[name] || 0; }),
-                backgroundColor: GROUP_COLORS[index % GROUP_COLORS.length],
+                data: model.net[name],
+                backgroundColor: GROUPING_COLORS[name] || '#6c757d',
                 borderRadius: 2,
-                maxBarThickness: 24,
-                stack: 'net'
+                maxBarThickness: yearly ? 56 : 16,
+                categoryPercentage: yearly ? 0.8 : 0.533,
+                barPercentage: 0.9,
+                order: 1
             };
         });
-        if (data.unassigned) {
-            datasets.push({
-                label: tr('Вне направлений', 'Unassigned'),
-                data: model.periodGroups.map(function (item) { return item.unassigned; }),
-                backgroundColor: '#9aa0a6',
-                borderRadius: 2,
-                maxBarThickness: 24,
-                stack: 'net'
-            });
-        }
+        var netValues = [];
+        datasets.forEach(function (dataset) {
+            dataset.data.forEach(function (value) { netValues.push(Number(value)); });
+        });
+        var bound = yearly ? null : StatsSeries.clipBound(netValues, 300);
+        var clipped = !yearly && netValues.some(function (value) {
+            return isFinite(value) && Math.abs(value) > bound;
+        });
 
         destroyChart('groups');
         charts.groups = new Chart(canvas.getContext('2d'), {
@@ -2011,35 +2162,51 @@
                         padding: 10,
                         callbacks: {
                             title: function (items) {
-                                var period = periods[items[0].dataIndex];
-                                return period ? fullMonthLabel(period.month) : '';
+                                var label = model.labels[items[0].dataIndex];
+                                return yearly ? label : fullMonthLabel(label);
                             },
                             label: function (context) {
                                 return context.dataset.label + ': ' + signed(context.parsed.y) + ' ' + unitKm2();
                             },
-                            afterBody: function (items) {
-                                var period = periods[items[0].dataIndex];
-                                if (!period) return '';
-                                return [tr('Всего: ', 'Total: ') + signed(period.net) + ' ' + unitKm2()];
+                            footer: function (items) {
+                                if (!items.length) return '';
+                                var total = 0;
+                                items.forEach(function (item) { total += Number(item.parsed.y) || 0; });
+                                return tr('Итого: ', 'Total: ') + signed(total) + ' ' + unitKm2();
                             }
                         }
-                    }
+                    },
+                    barValues: {
+                        enabled: true,
+                        datasets: 'all',
+                        minWidth: 6,
+                        format: 'signed',
+                        stack: true,
+                        colorByDataset: true,
+                        fontSize: 8,
+                        lineHeight: 10,
+                        skipClipped: true
+                    },
+                    clippedBars: { enabled: !yearly },
+                    yearSeparators: { periods: yearly ? [] : periods }
                 },
                 scales: {
                     x: {
-                        stacked: true,
+                        stacked: false,
                         grid: { display: false },
                         ticks: {
                             color: '#6c757d',
                             maxRotation: 0,
-                            autoSkip: true,
-                            maxTicksLimit: 14,
+                            autoSkip: false,
                             font: { family: 'Roboto, Arial, sans-serif', size: 11 }
                         }
                     },
                     y: {
-                        stacked: true,
+                        stacked: false,
                         beginAtZero: true,
+                        position: 'right',
+                        min: yearly ? undefined : -bound,
+                        max: yearly ? undefined : bound,
                         grid: { color: 'rgba(0, 0, 0, 0.07)' },
                         ticks: {
                             color: '#6c757d',
@@ -2054,8 +2221,151 @@
                         }
                     }
                 }
+            },
+            plugins: [yearSeparatorsPlugin, barValuesPlugin, clippedBarsPlugin]
+        });
+        var note = document.getElementById('stats-groups-chart-note');
+        if (note) {
+            note.textContent = clipped
+                ? tr('Шкала ограничена ±' + bound + ' км²; обрезанные столбики подписаны фактическим значением.',
+                    'Scale capped at ±' + bound + ' km²; clipped bars show their actual value.')
+                : '';
+        }
+        applyGroupsWidth(model);
+        scrollGroupsToEnd();
+    }
+
+    var pieValuesPlugin = {
+        id: 'pieValues',
+        afterDatasetsDraw: function (chart) {
+            if (!chart.config || chart.config.type !== 'pie') return;
+            var data = chart.data;
+            if (!data || !data.datasets || !data.datasets.length) return;
+            var values = (data.datasets[0].data || []).map(function (value) { return Number(value) || 0; });
+            var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+            if (!(total > 0)) return;
+            var meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.font = 'bold 12px Roboto, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            ctx.fillStyle = '#1f2328';
+            meta.data.forEach(function (arc, index) {
+                var share = values[index] / total * 100;
+                if (share < 1) return;
+                var point = arc.tooltipPosition ? arc.tooltipPosition() : null;
+                if (!point) return;
+                var text = formatNumber(share) + ' %';
+                ctx.strokeText(text, point.x, point.y);
+                ctx.fillText(text, point.x, point.y);
+            });
+            ctx.restore();
+        }
+    };
+
+    function renderGroupPie(model, periods) {
+        var block = document.getElementById('groups-pie-block');
+        var canvas = document.getElementById('groups-pie-chart');
+        if (!block || !canvas) return;
+        var wrap = canvas.closest('.stats-chart-wrap');
+        var fallback = document.getElementById('groups-pie-fallback');
+        var note = document.getElementById('groups-pie-note');
+        // Круг показывает положительное нетто; группы с нетто ≤ 0
+        // в круг не попадают, минусы отдельно не подписываем.
+        var groups = model.order.map(function (name) {
+            var totals = model.totals[name] || { net: 0 };
+            var net = Number(totals.net) || 0;
+            return { name: name, value: net > 0 ? net : 0 };
+        });
+        var included = groups.filter(function (group) { return group.value > 0; });
+        var total = included.reduce(function (sum, group) { return sum + group.value; }, 0);
+        if (!(total > 0)) {
+            destroyChart('groupsPie');
+            block.classList.add('hidden');
+            if (note) note.textContent = '';
+            return;
+        }
+        if (typeof Chart === 'undefined') {
+            block.classList.remove('hidden');
+            chartUnavailable(wrap, fallback);
+            return;
+        }
+        block.classList.remove('hidden');
+        chartAvailable(wrap, fallback);
+        var labels = included.map(function (group) { return groupDisplayName(group.name); });
+        var values = included.map(function (group) { return group.value; });
+        var colors = included.map(function (group) {
+            return GROUPING_COLORS[group.name] || '#6c757d';
+        });
+        var share = function (value) { return total > 0 ? value / total * 100 : 0; };
+        destroyChart('groupsPie');
+        charts.groupsPie = new Chart(canvas.getContext('2d'), {
+            type: 'pie',
+            plugins: [pieValuesPlugin],
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        onClick: function () {},
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 9,
+                            boxHeight: 9,
+                            padding: 12,
+                            color: '#495057',
+                            font: { family: 'Roboto, Arial, sans-serif', size: 11 },
+                            generateLabels: function (chart) {
+                                var data = chart.data;
+                                return data.labels.map(function (label, index) {
+                                    return {
+                                        text: label,
+                                        fillStyle: colors[index],
+                                        strokeStyle: colors[index],
+                                        lineWidth: 0,
+                                        hidden: false,
+                                        index: index
+                                    };
+                                });
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(31, 35, 40, 0.94)',
+                        titleFont: { family: 'Roboto, Arial, sans-serif', size: 13 },
+                        bodyFont: { family: 'Roboto, Arial, sans-serif', size: 12 },
+                        padding: 10,
+                        callbacks: {
+                            label: function (context) {
+                                var value = Number(context.parsed) || 0;
+                                return context.label + ': ' + signed(value) + ' ' + unitKm2()
+                                    + ' (' + formatNumber(share(value)) + ' %)';
+                            }
+                        }
+                    }
+                }
             }
         });
+        if (note) {
+            var noteText = tr('Всего: ', 'Total: ') + '+' + formatNumber(total) + ' ' + unitKm2()
+                + ' · ' + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
+            note.textContent = noteText;
+        }
     }
 
     function renderGroups(data, periods) {
@@ -2065,52 +2375,24 @@
             section.classList.add('hidden');
             return;
         }
-
-        var model = buildGroupModel(data, periods);
+        var model = window.StatsSeries.groupSeries(data.directions, periods, GROUPING_ORDER, state.groupsGranularity === 'year');
         if (!model.order.length) {
             section.classList.add('hidden');
             return;
         }
-
-        var rows = model.order.map(function (name) {
-            var totals = model.map[name].totals;
-            return '<tr>'
-                + '<td>' + escapeHtml(groupDisplayName(name)) + ' <span class="muted">(' + model.map[name].directionIds.length + ')</span></td>'
-                + '<td class="num gain">' + (totals.gain > 0 ? '+' + formatNumber(totals.gain) : '0') + '</td>'
-                + '<td class="num loss">' + (totals.loss > 0 ? '−' + formatNumber(totals.loss) : '0') + '</td>'
-                + '<td class="num ' + (totals.net > 0 ? 'net-pos' : totals.net < 0 ? 'net-neg' : 'muted') + '">' + signed(totals.net) + '</td>'
-                + '</tr>';
-        });
-
-        if (data.unassigned) {
-            var unassigned = model.unassigned;
-            rows.push('<tr class="is-unassigned">'
-                + '<td>' + tr('Вне направлений', 'Unassigned') + '</td>'
-                + '<td class="num gain">' + (unassigned.gain > 0 ? '+' + formatNumber(unassigned.gain) : '0') + '</td>'
-                + '<td class="num loss">' + (unassigned.loss > 0 ? '−' + formatNumber(unassigned.loss) : '0') + '</td>'
-                + '<td class="num">' + signed(unassigned.net) + '</td>'
-                + '</tr>');
-        }
-
-        var total = summarize(totalsPeriods(periods, state.range));
-        rows.push('<tr class="is-total">'
-            + '<td>' + tr('Итого', 'Total') + '</td>'
-            + '<td class="num gain">+' + formatNumber(total.gain) + '</td>'
-            + '<td class="num loss">−' + formatNumber(total.loss) + '</td>'
-            + '<td class="num">' + signed(total.net) + '</td>'
-            + '</tr>');
-        document.getElementById('stats-groups-body').innerHTML = rows.join('');
-
+        section.classList.remove('hidden');
+        renderGroupChart(periods, model);
+        renderGroupTable(data, periods, model);
+        renderGroupPie(model, periods);
         var sub = document.getElementById('stats-groups-sub');
         if (sub) {
-            sub.textContent = tr('Всего по группам; показано ', 'Totals by group; showing ') + periodsCaption(totalsPeriods(periods, state.range)) + tr('. * — неполный месяц.', '. * — incomplete month.');
+            sub.textContent = tr('Нетто по группировкам · ', 'Net by groupings · ')
+                + periodsCaption(periods) + ' · ' + rangeLabel(state.range);
         }
         var note = document.getElementById('stats-groups-note');
         if (note) {
             note.textContent = tr('Группы заданы в KML границ. В скобках — число направлений в группе. «Вне направлений» — компоненты, не попавшие ни в один сектор.', 'Groups are defined in the border KML. The number in parentheses is the number of directions in the group. Unassigned components do not fall into any sector.');
         }
-        section.classList.remove('hidden');
-        renderGroupChart(data, periods, model);
     }
 
     function defaultDirection(data) {
@@ -2298,13 +2580,18 @@
             if (direction) rowClasses.push('is-clickable');
             if (inactive) rowClasses.push('is-inactive');
             if (direction && selectedIds.indexOf(direction.id) !== -1) rowClasses.push('is-selected');
+            var meta = DIRECTION_LABELS[row.id];
+            var places = meta && meta.places;
+            var placesAttr = places
+                ? ' title="' + escapeHtml(tr('Населённые пункты: ', 'Settlements: ') + places) + '"'
+                : '';
             rows.push('<tr class="' + rowClasses.join(' ') + '"'
                 + (direction ? ' data-direction="' + escapeHtml(direction.id) + '" tabindex="0"' : '')
                 + '>'
                 + '<td class="num stats-matrix-total ' + (total > 0 ? 'net-pos' : total < 0 ? 'net-neg' : 'is-zero') + '">'
                 + escapeHtml(direction ? matrixValue(total) : '—') + '</td>'
                 + cells
-                + '<td class="stats-matrix-name">' + escapeHtml(row.label) + '</td></tr>');
+                + '<td class="stats-matrix-name"' + placesAttr + '>' + escapeHtml(row.label) + '</td></tr>');
         });
         body.innerHTML = rows.join('');
 
@@ -3015,29 +3302,40 @@
         document.body.removeChild(link);
     }
 
-    function savePngCanvas(source, name, padding) {
-        padding = padding || 0;
-        var out = document.createElement('canvas');
-        out.width = source.width + padding * 2;
-        out.height = source.height + padding * 2;
-        var ctx = out.getContext('2d');
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, out.width, out.height);
-        ctx.drawImage(source, padding, padding);
-        savePngDataUrl(out.toDataURL('image/png'), name);
+    var PNG_MARGIN = 48;
+    var PNG_SCALE = 2;
+
+    function pngBrandColor() {
+        var value = getComputedStyle(document.documentElement).getPropertyValue('--brand');
+        return (value || '').trim() || '#f51f0f';
     }
 
-    function savePngDataUrlPadded(dataUrl, name, padding) {
+    function savePngWithSignature(dataUrl, name) {
         var image = new Image();
         image.onload = function () {
-            var out = document.createElement('canvas');
-            out.width = image.width + padding * 2;
-            out.height = image.height + padding * 2;
-            var ctx = out.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0, 0, out.width, out.height);
-            ctx.drawImage(image, padding, padding);
-            savePngDataUrl(out.toDataURL('image/png'), name);
+            function draw() {
+                var out = document.createElement('canvas');
+                out.width = image.width + PNG_MARGIN * 2;
+                out.height = image.height + PNG_MARGIN * 2;
+                var ctx = out.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, out.width, out.height);
+                ctx.drawImage(image, PNG_MARGIN, PNG_MARGIN);
+                ctx.save();
+                ctx.globalAlpha = 0.8;
+                ctx.fillStyle = pngBrandColor();
+                ctx.font = '28px Roboto, Arial, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('t.me/creamy_caprice', out.width - PNG_MARGIN, out.height - PNG_MARGIN / 2);
+                ctx.restore();
+                savePngDataUrl(out.toDataURL('image/png'), name);
+            }
+            if (document.fonts && document.fonts.load) {
+                document.fonts.load('28px Roboto').then(draw, draw);
+            } else {
+                draw();
+            }
         };
         image.onerror = function () { savePngDataUrl(dataUrl, name); };
         image.src = dataUrl;
@@ -3058,46 +3356,109 @@
         var frame = selector ? document.querySelector(selector) : null;
         if (!frame) return;
         var name = button.getAttribute('data-file') || 'territory';
-        var pngPadding = frame.id === 'pace-chart-block' || frame.id === 'year-pace-block' ? 32 : 0;
-        var wide = !!frame.querySelector('.stats-matrix-wrap');
+        var scroll = frame.querySelector('.stats-chart-scroll');
+        var inner = scroll ? scroll.querySelector('.stats-chart-scroll-inner') : null;
+        var chartStates = [];
+        if (window.Chart) {
+            frame.querySelectorAll('canvas').forEach(function (node) {
+                var chart = window.Chart.getChart(node);
+                if (!chart) return;
+                chartStates.push({
+                    chart: chart,
+                    hadDpr: Object.prototype.hasOwnProperty.call(chart.options, 'devicePixelRatio'),
+                    dpr: chart.options.devicePixelRatio
+                });
+            });
+        }
+        function setChartDpr(value) {
+            chartStates.forEach(function (entry) {
+                if (value === null) {
+                    if (entry.hadDpr) entry.chart.options.devicePixelRatio = entry.dpr;
+                    else delete entry.chart.options.devicePixelRatio;
+                } else {
+                    entry.chart.options.devicePixelRatio = value;
+                }
+                entry.chart.resize();
+            });
+        }
+        var wide = !!frame.querySelector('.stats-matrix-wrap') || !!scroll;
+        var fullWidth = scroll ? Math.ceil(scroll.scrollWidth) : 0;
+        var saved = null;
         if (wide) frame.classList.add('stats-png-wide');
         frame.classList.add('stats-png-export');
         function cleanup() {
-            if (wide) frame.classList.remove('stats-png-wide');
+            frame.classList.remove('stats-png-wide');
             frame.classList.remove('stats-png-export');
+            if (saved) {
+                frame.style.width = saved.frame;
+                if (inner) inner.style.width = saved.inner;
+                if (scroll) {
+                    scroll.style.overflow = saved.overflow;
+                    scroll.scrollLeft = saved.scrollLeft;
+                }
+            }
+            setChartDpr(null);
         }
         function fallback() {
-            var canvas = frame.querySelector('canvas');
-            if (canvas) savePngCanvas(canvas, name, pngPadding);
+            var canvasFallback = frame.querySelector('canvas');
+            if (canvasFallback) savePngWithSignature(canvasFallback.toDataURL('image/png'), name);
         }
-        var lib = window.modernScreenshot;
-        if (lib && typeof lib.domToPng === 'function') {
-            lib.domToPng(frame, {
-                backgroundColor: '#ffffff',
-                scale: 2,
-                font: false,
-                filter: pngFilter,
-                onCloneNode: function (node) {
-                    if (node.tagName === 'H2') node.style.whiteSpace = 'nowrap';
-                }
-            }).then(function (dataUrl) {
-                if (pngPadding) savePngDataUrlPadded(dataUrl, name, pngPadding);
-                else savePngDataUrl(dataUrl, name);
-            }).catch(function (error) {
-                console.error('Не удалось сохранить PNG:', error);
-                fallback();
-            }).finally(cleanup);
+        function exportNow() {
+            var lib = window.modernScreenshot;
+            if (lib && typeof lib.domToPng === 'function') {
+                lib.domToPng(frame, {
+                    backgroundColor: '#ffffff',
+                    scale: PNG_SCALE,
+                    font: true,
+                    filter: pngFilter,
+                    onCloneNode: function (node) {
+                        if (node.tagName === 'H2' || node.tagName === 'H3') node.style.whiteSpace = 'nowrap';
+                    }
+                }).then(function (dataUrl) {
+                    savePngWithSignature(dataUrl, name);
+                }).catch(function (error) {
+                    console.error('Не удалось сохранить PNG:', error);
+                    fallback();
+                }).finally(cleanup);
+                return;
+            }
+            fallback();
+            cleanup();
+        }
+        if (scroll) {
+            // Широкий график: разворачиваем прокрутку на всю ширину и даём
+            // Chart.js перерисоваться, иначе в PNG попадёт только видимое окно.
+            saved = {
+                frame: frame.style.width || '',
+                inner: inner ? inner.style.width || '' : '',
+                overflow: scroll.style.overflow || '',
+                scrollLeft: scroll.scrollLeft
+            };
+            frame.style.width = fullWidth + 'px';
+            if (inner) inner.style.width = fullWidth + 'px';
+            scroll.style.overflow = 'visible';
+            window.requestAnimationFrame(function () {
+                setChartDpr(PNG_SCALE);
+                window.requestAnimationFrame(exportNow);
+            });
             return;
         }
-        fallback();
-        cleanup();
+        setChartDpr(PNG_SCALE);
+        exportNow();
     }
-
     function updateGranularityControls(selector, attribute, value) {
         document.querySelectorAll(selector).forEach(function (button) {
             var active = button.getAttribute(attribute) === value;
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    function updateSeriesControls() {
+        document.querySelectorAll('#months [data-series]').forEach(function (button) {
+            var key = button.getAttribute('data-series');
+            var visible = state.series[key] !== false;
+            button.setAttribute('aria-pressed', visible ? 'true' : 'false');
         });
     }
 
@@ -3175,6 +3536,25 @@
         });
     }
 
+    function syncStickyOffsets() {
+        var header = document.querySelector('.stats-header');
+        var toolbar = document.getElementById('stats-toolbar');
+        var root = document.documentElement;
+        if (header) root.style.setProperty('--stats-header-height', header.offsetHeight + 'px');
+        if (toolbar) root.style.setProperty('--stats-toolbar-height', toolbar.offsetHeight + 'px');
+    }
+
+    function watchStickyOffsets() {
+        syncStickyOffsets();
+        window.addEventListener('resize', syncStickyOffsets);
+        if (!window.ResizeObserver) return;
+        var observer = new ResizeObserver(syncStickyOffsets);
+        var header = document.querySelector('.stats-header');
+        var toolbar = document.getElementById('stats-toolbar');
+        if (header) observer.observe(header);
+        if (toolbar) observer.observe(toolbar);
+    }
+
     function bindEvents() {
         document.querySelectorAll('#months [data-granularity]').forEach(function (button) {
             button.addEventListener('click', function () {
@@ -3206,6 +3586,29 @@
             });
         });
 
+        document.querySelectorAll('#groups [data-groups-granularity]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var value = button.getAttribute('data-groups-granularity') === 'year' ? 'year' : 'month';
+                if (state.groupsGranularity === value) return;
+                state.groupsGranularity = value;
+                updateGranularityControls('#groups [data-groups-granularity]', 'data-groups-granularity', value);
+                if (state.data) renderGroups(state.data, filterPeriods(state.data.periods, state.range));
+            });
+        });
+
+        document.querySelectorAll('#months [data-series]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var key = button.getAttribute('data-series');
+                if (!Object.prototype.hasOwnProperty.call(SERIES_INDEX, key)) return;
+                state.series[key] = !state.series[key];
+                updateSeriesControls();
+                if (charts.main && typeof charts.main.setDatasetVisibility === 'function') {
+                    charts.main.setDatasetVisibility(SERIES_INDEX[key], state.series[key]);
+                    charts.main.update();
+                }
+            });
+        });
+
         var rangeSelect = document.getElementById('stats-range-select');
         if (rangeSelect) {
             rangeSelect.addEventListener('change', function () {
@@ -3232,7 +3635,12 @@
                 setFoldOpen(fold, true);
             });
             fold.addEventListener('toggle', function () {
-                if (fold.open) window.requestAnimationFrame(resizeCharts);
+                if (fold.open) {
+                    window.requestAnimationFrame(function () {
+                        resizeCharts();
+                        if (fold.id === 'groups') scrollGroupsToEnd();
+                    });
+                }
             });
         });
 
@@ -3385,6 +3793,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         initLanguage();
         bindEvents();
+        watchStickyOffsets();
         if (typeof Chart !== 'undefined' && window.ChartAxis) {
             Chart.register(window.ChartAxis.anchorLastTick);
             if (Chart.defaults.layout && Chart.defaults.layout.padding) {
